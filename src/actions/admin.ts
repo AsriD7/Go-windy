@@ -151,11 +151,17 @@ export async function saveBikeAction(formData: FormData): Promise<void> {
   await requireAdmin();
   const supabase = await createClient();
   const id = String(formData.get("id") ?? "");
+  const specs: Record<string, string> = {};
+  for (const key of ["frame", "gear", "brake", "wheel", "motor", "battery", "suspension", "weight"]) {
+    const value = String(formData.get(`spec_${key}`) ?? "").trim();
+    if (value) specs[key] = value;
+  }
   const payload = {
     category_id: String(formData.get("category_id") ?? ""),
     name: String(formData.get("name") ?? "").trim(),
     slug: String(formData.get("slug") ?? "").trim().toLowerCase(),
     description: String(formData.get("description") ?? "").trim() || null,
+    specs,
     hourly_rate: Number(formData.get("hourly_rate") ?? 0),
     stock: Math.max(0, Number(formData.get("stock") ?? 1)),
     image_url: String(formData.get("image_url") ?? "").trim() || null,

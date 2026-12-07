@@ -5,7 +5,7 @@ import { LoginForm } from "@/components/auth/login-form";
 
 export const metadata: Metadata = {
   title: "Masuk",
-  description: "Masuk ke akun Kayuh untuk memesan sepeda dan memantau pesanan kamu.",
+  description: "Masuk ke akun Go.Windy untuk memesan sepeda dan memantau pesanan kamu.",
 };
 
 interface LoginPageProps {
@@ -32,14 +32,14 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
       </div>
 
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-8">
-        <div className="rounded-3xl border border-border bg-card p-6 shadow-xs sm:p-8">
+        <div className="rounded-2xl border border-border bg-card p-6 shadow-xs sm:p-8">
           <div className="flex items-center gap-2.5">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-foreground">
               <Bike className="h-5 w-5" />
             </span>
             <div>
-              <p className="text-xs font-semibold tracking-wider text-highlight uppercase">
-                Kayuh
+              <p className="text-xs font-semibold tracking-wider text-primary uppercase">
+                Go.Windy
               </p>
               <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">
                 Masuk ke Akun

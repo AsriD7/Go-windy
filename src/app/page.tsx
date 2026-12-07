@@ -29,7 +29,7 @@ export default async function HomePage() {
       <header className="flex items-center justify-between px-4 pt-5 md:hidden">
         <div className="min-w-0">
           <p className="truncate font-display text-2xl font-semibold tracking-tight text-primary">
-            Kayuh
+            Go.Windy
           </p>
           <p className="mt-0.5 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
             {auth ? `Selamat datang, ${firstName || "Sobat"}` : "Selamat datang"}

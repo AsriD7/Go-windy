@@ -410,7 +410,7 @@ export function BookingDetailClient({
                 {booking.rental_status === "completed"
                   ? booking.returned_at
                     ? `Sepeda dikembalikan pada ${formatBookingDateTime(booking.returned_at)}.`
-                    : "Terima kasih telah menyewa sepeda di Kayuh."
+                    : "Terima kasih telah menyewa sepeda di Go.Windy."
                   : `Tunjukkan kode ${booking.booking_code} kepada petugas saat mengambil sepeda.`}
               </p>
             </div>

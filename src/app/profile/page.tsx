@@ -41,7 +41,7 @@ export default async function ProfilePage() {
               <Bike className="h-4 w-4" />
             </span>
             <span className="font-display text-lg font-semibold tracking-tight">
-              Kayuh
+              Go.Windy
             </span>
           </Link>
         </div>
@@ -57,7 +57,7 @@ export default async function ProfilePage() {
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h1 className="truncate font-display text-xl font-semibold tracking-tight sm:text-2xl">
-                    {profile.full_name || "Pelanggan Kayuh"}
+                    {profile.full_name || "Pelanggan Go.Windy"}
                   </h1>
                   <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-secondary-foreground">
                     {isAdmin ? (

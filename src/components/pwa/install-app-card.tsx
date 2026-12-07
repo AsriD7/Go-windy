@@ -45,7 +45,7 @@ export function InstallAppCard() {
         </span>
       </div>
       <h2 className="mt-2 font-display text-xl font-semibold tracking-tight">
-        Kayuh, lebih dekat.
+        Go.Windy, lebih dekat.
       </h2>
       <p className="mt-1.5 text-sm leading-relaxed text-primary-foreground/80">
         Tambahkan ke layar utama untuk akses yang lebih praktis. Tetap bisa

@@ -19,7 +19,7 @@ export async function SiteHeader({ activePath }: SiteHeaderProps) {
             <Bike className="h-5 w-5" />
           </span>
           <span className="font-display text-xl font-semibold tracking-tight text-foreground">
-            Kayuh
+            Go.Windy
           </span>
         </Link>
 

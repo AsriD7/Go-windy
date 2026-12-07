@@ -36,7 +36,7 @@ export default async function AdminLayout({
           </span>
           <div>
             <p className="font-display text-lg font-semibold tracking-tight">
-              Kayuh
+              Go.Windy
             </p>
             <p className="text-[11px] font-medium text-muted-foreground">
               Panel Admin

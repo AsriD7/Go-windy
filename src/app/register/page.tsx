@@ -41,7 +41,7 @@ export default async function RegisterPage({
             </span>
             <div>
               <p className="text-xs font-semibold tracking-wider text-highlight uppercase">
-                Kayuh
+                Go.Windy
               </p>
               <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">
                 Buat Akun Pelanggan
