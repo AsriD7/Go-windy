@@ -1,0 +1,244 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { requireAdmin } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
+
+export interface AdminActionResult {
+  ok: boolean;
+  message?: string;
+}
+
+function revalidateAdmin() {
+  revalidatePath("/admin", "layout");
+}
+
+// --- Verifikasi / tolak pembayaran -----------------------------------------
+export async function verifyPaymentAction(formData: FormData): Promise<void> {
+  const auth = await requireAdmin();
+  const bookingId = String(formData.get("bookingId") ?? "");
+  if (!bookingId) return;
+
+  const supabase = await createClient();
+  const nowIso = new Date().toISOString();
+
+  const { data: booking } = await supabase
+    .from("bookings")
+    .select("id")
+    .eq("id", bookingId)
+    .maybeSingle();
+  if (!booking) return;
+
+  await supabase
+    .from("payments")
+    .update({
+      status: "verified",
+      verified_by: auth.user.id,
+      verified_at: nowIso,
+      rejection_reason: null,
+      updated_at: nowIso,
+    })
+    .eq("booking_id", bookingId);
+
+  await supabase
+    .from("bookings")
+    .update({
+      booking_status: "confirmed",
+      payment_status: "verified",
+      updated_at: nowIso,
+    })
+    .eq("id", bookingId);
+
+  revalidateAdmin();
+}
+
+export async function rejectPaymentAction(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const bookingId = String(formData.get("bookingId") ?? "");
+  const reason = String(formData.get("reason") ?? "").trim();
+  if (!bookingId) return;
+
+  const supabase = await createClient();
+  const nowIso = new Date().toISOString();
+
+  await supabase
+    .from("payments")
+    .update({
+      status: "rejected",
+      rejection_reason: reason || "Bukti pembayaran tidak valid.",
+      updated_at: nowIso,
+    })
+    .eq("booking_id", bookingId);
+
+  await supabase
+    .from("bookings")
+    .update({
+      booking_status: "rejected",
+      payment_status: "rejected",
+      updated_at: nowIso,
+    })
+    .eq("id", bookingId);
+
+  revalidateAdmin();
+}
+
+// --- Status penyewaan -------------------------------------------------------
+export async function updateRentalStatusAction(
+  formData: FormData
+): Promise<void> {
+  await requireAdmin();
+  const bookingId = String(formData.get("bookingId") ?? "");
+  const nextStatus = String(formData.get("rentalStatus") ?? "") as
+    | "not_picked_up"
+    | "rented"
+    | "awaiting_return"
+    | "completed"
+    | "overdue";
+  if (!bookingId || !nextStatus) return;
+
+  const supabase = await createClient();
+  const nowIso = new Date().toISOString();
+  const patch: {
+    rental_status: "not_picked_up" | "rented" | "awaiting_return" | "completed" | "overdue";
+    updated_at: string;
+    picked_up_at?: string;
+    returned_at?: string;
+  } = {
+    rental_status: nextStatus,
+    updated_at: nowIso,
+  };
+  if (nextStatus === "rented") patch.picked_up_at = nowIso;
+  if (nextStatus === "completed") patch.returned_at = nowIso;
+
+  await supabase.from("bookings").update(patch).eq("id", bookingId);
+  revalidateAdmin();
+}
+
+// --- Inventaris: kategori ---------------------------------------------------
+export async function saveCategoryAction(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const supabase = await createClient();
+  const id = String(formData.get("id") ?? "");
+  const payload = {
+    name: String(formData.get("name") ?? "").trim(),
+    slug: String(formData.get("slug") ?? "").trim().toLowerCase(),
+    code: String(formData.get("code") ?? "").trim().toUpperCase(),
+    description: String(formData.get("description") ?? "").trim() || null,
+    sort_order: Number(formData.get("sort_order") ?? 0),
+    is_active: formData.get("is_active") === "on",
+  };
+  if (!payload.name || !payload.slug || !payload.code) return;
+
+  if (id) {
+    await supabase.from("categories").update(payload).eq("id", id);
+  } else {
+    await supabase.from("categories").insert(payload);
+  }
+  revalidateAdmin();
+}
+
+export async function deleteCategoryAction(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const id = String(formData.get("id") ?? "");
+  if (!id) return;
+  const supabase = await createClient();
+  await supabase.from("categories").delete().eq("id", id);
+  revalidateAdmin();
+}
+
+// --- Inventaris: sepeda -----------------------------------------------------
+export async function saveBikeAction(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const supabase = await createClient();
+  const id = String(formData.get("id") ?? "");
+  const payload = {
+    category_id: String(formData.get("category_id") ?? ""),
+    name: String(formData.get("name") ?? "").trim(),
+    slug: String(formData.get("slug") ?? "").trim().toLowerCase(),
+    description: String(formData.get("description") ?? "").trim() || null,
+    hourly_rate: Number(formData.get("hourly_rate") ?? 0),
+    stock: Math.max(0, Number(formData.get("stock") ?? 1)),
+    image_url: String(formData.get("image_url") ?? "").trim() || null,
+    is_active: formData.get("is_active") === "on",
+  };
+  if (!payload.category_id || !payload.name || !payload.slug) return;
+
+  if (id) {
+    await supabase.from("bikes").update(payload).eq("id", id);
+  } else {
+    await supabase.from("bikes").insert(payload);
+  }
+  revalidateAdmin();
+}
+
+export async function deleteBikeAction(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const id = String(formData.get("id") ?? "");
+  if (!id) return;
+  const supabase = await createClient();
+  await supabase.from("bikes").delete().eq("id", id);
+  revalidateAdmin();
+}
+
+// --- Pengaturan global ------------------------------------------------------
+export async function updateSettingsAction(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const supabase = await createClient();
+  const payload = {
+    buffer_minutes: Number(formData.get("buffer_minutes") ?? 30),
+    hold_minutes: Number(formData.get("hold_minutes") ?? 10),
+    cancel_window_minutes: Number(formData.get("cancel_window_minutes") ?? 60),
+    min_rental_hours: Number(formData.get("min_rental_hours") ?? 1),
+    max_rental_hours: Number(formData.get("max_rental_hours") ?? 12),
+    open_time: String(formData.get("open_time") ?? "07:00"),
+    close_time: String(formData.get("close_time") ?? "19:00"),
+    rental_policy: String(formData.get("rental_policy") ?? "").trim(),
+    refund_policy: String(formData.get("refund_policy") ?? "").trim(),
+    updated_at: new Date().toISOString(),
+  };
+
+  await supabase.from("settings").update(payload).eq("id", 1);
+  revalidateAdmin();
+}
+
+// --- Metode pembayaran ------------------------------------------------------
+export async function savePaymentMethodAction(
+  formData: FormData
+): Promise<void> {
+  await requireAdmin();
+  const supabase = await createClient();
+  const id = String(formData.get("id") ?? "");
+  const payload = {
+    code: String(formData.get("code") ?? "").trim().toUpperCase(),
+    name: String(formData.get("name") ?? "").trim(),
+    type: String(formData.get("type") ?? "bank_transfer") as
+      | "bank_transfer"
+      | "qris",
+    account_number: String(formData.get("account_number") ?? "").trim() || null,
+    account_holder: String(formData.get("account_holder") ?? "").trim() || null,
+    qris_image_url:
+      String(formData.get("qris_image_url") ?? "").trim() || null,
+    instructions: String(formData.get("instructions") ?? "").trim() || null,
+    is_active: formData.get("is_active") === "on",
+    sort_order: Number(formData.get("sort_order") ?? 0),
+  };
+  if (!payload.code || !payload.name) return;
+
+  if (id) {
+    await supabase.from("payment_methods").update(payload).eq("id", id);
+  } else {
+    await supabase.from("payment_methods").insert(payload);
+  }
+  revalidateAdmin();
+}
+
+export async function deletePaymentMethodAction(
+  formData: FormData
+): Promise<void> {
+  await requireAdmin();
+  const id = String(formData.get("id") ?? "");
+  if (!id) return;
+  const supabase = await createClient();
+  await supabase.from("payment_methods").delete().eq("id", id);
+  revalidateAdmin();
+}
