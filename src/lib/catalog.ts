@@ -39,6 +39,8 @@ export interface RentalRulesSummary {
   close_time: string;
   rental_policy: string;
   refund_policy: string;
+  admin_whatsapp: string | null;
+  admin_phone: string | null;
 }
 
 export interface BikeDetailResult {
@@ -59,6 +61,8 @@ const DEFAULT_RENTAL_RULES: RentalRulesSummary = {
     "Wajib menunjukkan kartu identitas asli saat pengambilan unit. Keterlambatan pengembalian dapat dikenakan biaya tambahan sesuai tarif per jam.",
   refund_policy:
     "Pembatalan sebelum batas waktu dapat diajukan pengembalian dana sesuai kebijakan pengelola.",
+  admin_whatsapp: null,
+  admin_phone: null,
 };
 
 const NOW_ISO = "2026-12-07T00:00:00.000Z";
@@ -267,6 +271,8 @@ function mapSettingsToRules(settings: Settings | null): RentalRulesSummary {
     close_time: formatTimeShort(settings.close_time, DEFAULT_RENTAL_RULES.close_time),
     rental_policy: settings.rental_policy || DEFAULT_RENTAL_RULES.rental_policy,
     refund_policy: settings.refund_policy || DEFAULT_RENTAL_RULES.refund_policy,
+    admin_whatsapp: settings.admin_whatsapp?.trim() || null,
+    admin_phone: settings.admin_phone?.trim() || null,
   };
 }
 

@@ -1,9 +1,11 @@
 import Link from "next/link";
 import {
   ArrowRight,
-  Bell,
   Bike,
   CheckCircle2,
+  Clock,
+  ExternalLink,
+  MapPin,
   Search,
   Shield,
   CalendarCheck2,
@@ -11,14 +13,25 @@ import {
 import { HomeBikeCard } from "@/components/catalog/home-bike-card";
 import { BikeDetailSheetProvider } from "@/components/catalog/bike-detail-sheet";
 import { SiteHeader } from "@/components/layout/site-header";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 import { getOptionalAuth } from "@/lib/auth";
 import { getCatalogData } from "@/lib/catalog";
+import { getLocations } from "@/lib/locations";
+import { getNotifications, getUnreadNotificationCount } from "@/lib/notifications";
 
 export default async function HomePage() {
-  const [auth, catalog] = await Promise.all([
+  const [auth, catalog, locationsResult] = await Promise.all([
     getOptionalAuth(),
     getCatalogData(),
+    getLocations(),
   ]);
+  const locations = locationsResult.locations;
+  const [notifications, unreadCount] = auth
+    ? await Promise.all([
+        getNotifications(auth.user.id),
+        getUnreadNotificationCount(auth.user.id),
+      ])
+    : [[], 0];
   const isAdmin = auth?.profile.role === "admin";
   const firstName = auth?.profile.full_name?.split(" ")[0] ?? "";
   const featuredBikes = catalog.bikes.slice(0, 8);
@@ -36,13 +49,20 @@ export default async function HomePage() {
             {auth ? `Selamat datang, ${firstName || "Sobat"}` : "Selamat datang"}
           </p>
         </div>
-        <button
-          type="button"
-          aria-label="Notifikasi"
-          className="flex h-10 w-10 items-center justify-center rounded-full text-foreground transition-colors hover:bg-secondary"
-        >
-          <Bell className="h-5 w-5" />
-        </button>
+        {auth ? (
+          <NotificationBell
+            notifications={notifications}
+            unreadCount={unreadCount}
+          />
+        ) : (
+          <Link
+            href="/login"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-foreground transition-colors hover:bg-secondary"
+            aria-label="Masuk"
+          >
+            <ArrowRight className="h-5 w-5" />
+          </Link>
+        )}
       </header>
 
       <SiteHeader activePath="home" />
@@ -131,6 +151,77 @@ export default async function HomePage() {
             Ketersediaan akhir dicek sesuai jadwal sewa.
           </p>
         </section>
+
+        {/* Lokasi Hub */}
+        {locations.length > 0 && (
+          <section className="mt-9">
+            <div className="flex items-end justify-between gap-4">
+              <div>
+                <h2 className="font-display text-xl font-semibold tracking-tight">
+                  Titik Hub Pengambilan
+                </h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Ambil dan kembalikan sepeda di hub terdekat di Makassar.
+                </p>
+              </div>
+              <span className="text-xs font-medium text-muted-foreground">
+                {locations.filter((l) => l.is_open).length} hub buka
+              </span>
+            </div>
+
+            <div className="mt-4 divide-y divide-border/70 border-y border-border/70">
+              {locations.map((loc) => (
+                <div
+                  key={loc.id}
+                  className="flex flex-col gap-2.5 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                      <MapPin className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-semibold text-foreground">
+                          {loc.name}
+                        </p>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                            loc.is_open
+                              ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                              : "bg-muted text-muted-foreground"
+                          }`}
+                        >
+                          {loc.is_open ? "Buka" : "Tutup"}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {loc.area ? `${loc.area} â€” ` : ""}
+                        {loc.address}
+                      </p>
+                      <p className="mt-1 inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                        <Clock className="h-3 w-3 shrink-0" />
+                        <span>{loc.operating_hours}</span>
+                        {loc.landmark ? <span>&bull; {loc.landmark}</span> : null}
+                      </p>
+                    </div>
+                  </div>
+
+                  {loc.maps_url && (
+                    <a
+                      href={loc.maps_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 self-start rounded-lg border border-border px-3 text-xs font-medium text-foreground transition-colors hover:bg-secondary sm:self-center"
+                    >
+                      Buka Maps
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* CTA untuk pengguna belum login (desktop/fallback) */}
         {!auth ? (

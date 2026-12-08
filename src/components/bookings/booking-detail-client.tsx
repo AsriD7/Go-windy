@@ -20,6 +20,8 @@ import {
   Eye,
   FileText,
   Loader2,
+  MapPin,
+  MessageCircle,
   QrCode,
   Upload,
   X,
@@ -28,6 +30,7 @@ import {
 import { toast } from "sonner";
 import { HoldCountdown } from "@/components/bookings/hold-countdown";
 import { RentalCountdown } from "@/components/bookings/rental-countdown";
+import { CustomerFeedbackSection } from "@/components/feedback/customer-feedback-section";
 import { ImagePreviewModal } from "@/components/ui/image-preview-modal";
 import {
   BOOKING_STATUS_META,
@@ -41,7 +44,10 @@ import {
 import type { BookingWithDetails } from "@/lib/bookings";
 import { formatRupiah } from "@/lib/format";
 import { compressImageToWebp } from "@/lib/image-compress";
+import { getLocationMapsHref } from "@/lib/location-helpers";
 import { cn } from "@/lib/utils";
+import { buildAdminWhatsAppUrl } from "@/lib/whatsapp";
+import type { CustomerFeedback, Location } from "@/types/database";
 
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
 const ACCEPTED_TYPES = [
@@ -57,6 +63,9 @@ interface BookingDetailClientProps {
   cancelWindowMinutes: number;
   rentalPolicy: string;
   refundPolicy: string;
+  adminWhatsapp?: string | null;
+  pickupLocation?: Location | null;
+  feedback?: CustomerFeedback | null;
   embedded?: boolean;
   onMutated?: () => void;
 }
@@ -90,6 +99,9 @@ export function BookingDetailClient({
   cancelWindowMinutes,
   rentalPolicy,
   refundPolicy,
+  adminWhatsapp = null,
+  pickupLocation = null,
+  feedback = null,
   embedded = false,
   onMutated,
 }: BookingDetailClientProps) {
@@ -186,18 +198,31 @@ export function BookingDetailClient({
         reason: "Sepeda sudah diambil atau penyewaan sedang berlangsung.",
       };
     }
-    const createdMs = new Date(booking.created_at).getTime();
-    const deadlineMs = createdMs + cancelWindowMinutes * 60 * 1000;
+    // Untuk pesanan terkonfirmasi (sudah dibayar & diverifikasi admin), jendela
+    // pembatalan dihitung dari waktu verifikasi pembayaran, bukan dari waktu
+    // pesanan dibuat. Ini sejalan dengan RPC cancel_customer_booking.
+    const windowStartIso =
+      booking.booking_status === "confirmed" && booking.payment?.verified_at
+        ? booking.payment.verified_at
+        : booking.created_at;
+    const windowStartMs = new Date(windowStartIso).getTime();
+    const deadlineMs = windowStartMs + cancelWindowMinutes * 60 * 1000;
     if (nowMs > 0 && nowMs > deadlineMs) {
+      const basis =
+        booking.booking_status === "confirmed" && booking.payment?.verified_at
+          ? "sejak pembayaran diverifikasi"
+          : "sejak pesanan dibuat";
       return {
         allowed: false,
-        reason: `Batas pembatalan mandiri (${cancelWindowMinutes} menit sejak pesanan dibuat) telah lewat.`,
+        reason: `Batas pembatalan mandiri (${cancelWindowMinutes} menit ${basis}) telah lewat.`,
       };
     }
 
     return { allowed: true, reason: null };
   }, [
     booking.created_at,
+    booking.booking_status,
+    booking.payment?.verified_at,
     booking.rental_status,
     cancelWindowMinutes,
     isClosed,
@@ -980,6 +1005,57 @@ export function BookingDetailClient({
           )}
         </div>
 
+        {/* Titik Hub Pengambilan & Pengembalian (muncul setelah terkonfirmasi) */}
+        {isConfirmed && pickupLocation && (() => {
+          const mapsHref = getLocationMapsHref(pickupLocation);
+          return (
+            <div className="p-5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Lokasi Ambil &amp; Kembali
+                </h2>
+                <span className="text-[11px] font-medium text-muted-foreground">
+                  {pickupLocation.operating_hours}
+                </span>
+              </div>
+
+              <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <MapPin className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-foreground">
+                      {pickupLocation.name}
+                    </p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                      {pickupLocation.area ? `${pickupLocation.area} â€” ` : ""}
+                      {pickupLocation.address}
+                    </p>
+                    {pickupLocation.landmark && (
+                      <p className="mt-1 text-[11px] text-muted-foreground">
+                        Patokan: {pickupLocation.landmark}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {mapsHref && (
+                  <a
+                    href={mapsHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 self-start rounded-lg border border-border bg-background px-3 text-xs font-semibold text-foreground transition-colors hover:bg-secondary"
+                  >
+                    Buka Maps
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
+              </div>
+            </div>
+          );
+        })()}
+
         {/* Daftar Unit Sepeda */}
         <div className="p-5">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -1066,6 +1142,25 @@ export function BookingDetailClient({
 
       {/* Aksi & Ketentuan Sekunder (ringkas, tidak memenuhi layar) */}
       <div className="space-y-3">
+        {(() => {
+          const waUrl = buildAdminWhatsAppUrl(
+            adminWhatsapp,
+            `Halo Admin Go.Windy, saya butuh bantuan terkait pesanan ${booking.booking_code}.`
+          );
+          if (!waUrl) return null;
+          return (
+            <a
+              href={waUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-emerald-600/30 bg-emerald-500/10 px-4 text-sm font-semibold text-emerald-700 transition-colors hover:bg-emerald-500/15 dark:text-emerald-400"
+            >
+              <MessageCircle className="h-4 w-4" />
+              Hubungi Admin via WhatsApp
+            </a>
+          );
+        })()}
+
         {isClosed && (
           <Link
             href="/katalog"
@@ -1075,6 +1170,28 @@ export function BookingDetailClient({
             Buat Pesanan Baru
           </Link>
         )}
+
+        {/* Keluhan & Ulasan Pesanan */}
+        <section className="rounded-2xl border border-border bg-card p-5">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Keluhan &amp; Ulasan Pesanan
+          </h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Ada kendala dengan sepeda atau layanan pada pesanan ini? Sampaikan langsung ke tim kami.
+          </p>
+          <div className="mt-3">
+            <CustomerFeedbackSection
+              initialFeedbacks={
+                feedback
+                  ? [{ ...feedback, booking_code: booking.booking_code }]
+                  : []
+              }
+              bookingId={booking.id}
+              bookingCode={booking.booking_code}
+              compact
+            />
+          </div>
+        </section>
 
         {/* Accordion Ketentuan Sewa */}
         <div className="rounded-2xl border border-border/80 bg-card/60">

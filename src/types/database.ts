@@ -26,6 +26,18 @@ export type RentalStatus =
   | "completed"
   | "overdue";
 export type PaymentMethodType = "bank_transfer" | "qris";
+export type FeedbackCategory =
+  | "unit"
+  | "service"
+  | "app"
+  | "suggestion"
+  | "complaint";
+export type FeedbackStatus = "new" | "reviewed" | "resolved";
+export type NotificationType =
+  | "payment_verified"
+  | "payment_rejected"
+  | "broadcast"
+  | "system";
 
 export interface Database {
   public: {
@@ -203,6 +215,8 @@ export interface Database {
           close_time: string;
           rental_policy: string;
           refund_policy: string;
+          admin_whatsapp: string | null;
+          admin_phone: string | null;
           updated_at: string;
         };
         Insert: {
@@ -216,6 +230,8 @@ export interface Database {
           close_time?: string;
           rental_policy?: string;
           refund_policy?: string;
+          admin_whatsapp?: string | null;
+          admin_phone?: string | null;
           updated_at?: string;
         };
         Update: {
@@ -229,6 +245,59 @@ export interface Database {
           close_time?: string;
           rental_policy?: string;
           refund_policy?: string;
+          admin_whatsapp?: string | null;
+          admin_phone?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      locations: {
+        Row: {
+          id: string;
+          name: string;
+          slug: string;
+          area: string | null;
+          address: string;
+          landmark: string | null;
+          operating_hours: string;
+          maps_url: string | null;
+          latitude: number | null;
+          longitude: number | null;
+          is_open: boolean;
+          sort_order: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          slug: string;
+          area?: string | null;
+          address: string;
+          landmark?: string | null;
+          operating_hours?: string;
+          maps_url?: string | null;
+          latitude?: number | null;
+          longitude?: number | null;
+          is_open?: boolean;
+          sort_order?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          name?: string;
+          slug?: string;
+          area?: string | null;
+          address?: string;
+          landmark?: string | null;
+          operating_hours?: string;
+          maps_url?: string | null;
+          latitude?: number | null;
+          longitude?: number | null;
+          is_open?: boolean;
+          sort_order?: number;
+          created_at?: string;
           updated_at?: string;
         };
         Relationships: [];
@@ -430,6 +499,111 @@ export interface Database {
           }
         ];
       };
+      customer_feedbacks: {
+        Row: {
+          id: string;
+          user_id: string | null;
+          booking_id: string | null;
+          category: FeedbackCategory;
+          rating: number | null;
+          message: string;
+          status: FeedbackStatus;
+          admin_note: string | null;
+          resolved_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string | null;
+          booking_id?: string | null;
+          category?: FeedbackCategory;
+          rating?: number | null;
+          message: string;
+          status?: FeedbackStatus;
+          admin_note?: string | null;
+          resolved_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string | null;
+          booking_id?: string | null;
+          category?: FeedbackCategory;
+          rating?: number | null;
+          message?: string;
+          status?: FeedbackStatus;
+          admin_note?: string | null;
+          resolved_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "customer_feedbacks_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "customer_feedbacks_booking_id_fkey";
+            columns: ["booking_id"];
+            isOneToOne: false;
+            referencedRelation: "bookings";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      notifications: {
+        Row: {
+          id: string;
+          user_id: string;
+          type: NotificationType;
+          title: string;
+          message: string;
+          booking_id: string | null;
+          is_read: boolean;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          type?: NotificationType;
+          title: string;
+          message: string;
+          booking_id?: string | null;
+          is_read?: boolean;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          type?: NotificationType;
+          title?: string;
+          message?: string;
+          booking_id?: string | null;
+          is_read?: boolean;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "notifications_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "notifications_booking_id_fkey";
+            columns: ["booking_id"];
+            isOneToOne: false;
+            referencedRelation: "bookings";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -522,6 +696,11 @@ export type Category = Database["public"]["Tables"]["categories"]["Row"];
 export type Bike = Database["public"]["Tables"]["bikes"]["Row"];
 export type PaymentMethod = Database["public"]["Tables"]["payment_methods"]["Row"];
 export type Settings = Database["public"]["Tables"]["settings"]["Row"];
+export type Location = Database["public"]["Tables"]["locations"]["Row"];
 export type Booking = Database["public"]["Tables"]["bookings"]["Row"];
 export type BookingItem = Database["public"]["Tables"]["booking_items"]["Row"];
 export type Payment = Database["public"]["Tables"]["payments"]["Row"];
+export type CustomerFeedback =
+  Database["public"]["Tables"]["customer_feedbacks"]["Row"];
+export type Notification =
+  Database["public"]["Tables"]["notifications"]["Row"];

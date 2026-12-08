@@ -18,14 +18,14 @@ export function ImagePreviewModal({
   onClose,
 }: ImagePreviewModalProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
-  const [isZoomed, setIsZoomed] = useState(false);
+  const [zoomedSrc, setZoomedSrc] = useState<string | null>(null);
+  const isZoomed = Boolean(src) && zoomedSrc === src;
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
 
     if (src) {
-      setIsZoomed(false);
       if (!dialog.open) {
         dialog.showModal();
       }
@@ -38,7 +38,7 @@ export function ImagePreviewModal({
     const dialog = dialogRef.current;
     if (!dialog) return;
     const handleClose = () => {
-      setIsZoomed(false);
+      setZoomedSrc(null);
       onClose();
     };
     dialog.addEventListener("close", handleClose);
@@ -69,7 +69,7 @@ export function ImagePreviewModal({
             <div className="flex shrink-0 items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => setIsZoomed((prev) => !prev)}
+                onClick={() => setZoomedSrc((prev) => (prev === src ? null : src))}
                 aria-label={isZoomed ? "Perkecil gambar" : "Perbesar gambar"}
                 className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/8 text-white/85 transition-colors hover:bg-white/15"
               >
@@ -103,7 +103,7 @@ export function ImagePreviewModal({
 
           {/* Image stage */}
           <div
-            onClick={() => setIsZoomed((prev) => !prev)}
+            onClick={() => setZoomedSrc((prev) => (prev === src ? null : src))}
             className={cn(
               "flex min-h-0 flex-1 items-center justify-center overflow-auto bg-black/40 p-3 sm:p-5",
               isZoomed ? "cursor-zoom-out items-start justify-start" : "cursor-zoom-in"

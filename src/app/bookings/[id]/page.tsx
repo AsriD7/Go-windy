@@ -8,6 +8,8 @@ import { SiteHeader } from "@/components/layout/site-header";
 import { requireUser } from "@/lib/auth";
 import { getCustomerBookingById } from "@/lib/bookings";
 import { getRentalRules } from "@/lib/catalog";
+import { getBookingFeedback } from "@/lib/feedback";
+import { getPrimaryLocation } from "@/lib/locations";
 
 export const dynamic = "force-dynamic";
 
@@ -27,14 +29,18 @@ export default async function BookingDetailPage({
   const { id } = await params;
   const auth = await requireUser(`/bookings/${id}`);
 
-  const [booking, rulesResult] = await Promise.all([
+  const [booking, rulesResult, feedback] = await Promise.all([
     getCustomerBookingById(id, auth.user.id),
     getRentalRules(),
+    getBookingFeedback(id, auth.user.id),
   ]);
 
   if (!booking) {
     notFound();
   }
+
+  const pickupLocation =
+    booking.booking_status === "confirmed" ? await getPrimaryLocation() : null;
 
   return (
     <div className="min-h-dvh bg-background text-foreground">
@@ -57,6 +63,9 @@ export default async function BookingDetailPage({
           cancelWindowMinutes={rulesResult.rules.cancel_window_minutes}
           rentalPolicy={rulesResult.rules.rental_policy}
           refundPolicy={rulesResult.rules.refund_policy}
+          adminWhatsapp={rulesResult.rules.admin_whatsapp}
+          pickupLocation={pickupLocation}
+          feedback={feedback}
         />
       </main>
     </div>

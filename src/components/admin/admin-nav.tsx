@@ -7,12 +7,24 @@ import {
   Bike,
   CalendarCheck2,
   Home,
+  MapPin,
+  Megaphone,
+  MessageSquare,
   Settings,
   Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-type IconKey = "home" | "calendar" | "bike" | "users" | "chart" | "settings";
+type IconKey =
+  | "home"
+  | "calendar"
+  | "bike"
+  | "location"
+  | "users"
+  | "feedback"
+  | "notifications"
+  | "chart"
+  | "settings";
 
 export interface AdminNavItem {
   href: string;
@@ -24,7 +36,10 @@ const ICONS: Record<IconKey, typeof Home> = {
   home: Home,
   calendar: CalendarCheck2,
   bike: Bike,
+  location: MapPin,
   users: Users,
+  feedback: MessageSquare,
+  notifications: Megaphone,
   chart: BarChart3,
   settings: Settings,
 };

@@ -56,6 +56,28 @@ export default async function AdminSettingsPage() {
                 <input type="time" name="close_time" defaultValue={settings.close_time.slice(0, 5)} className="mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm" />
               </label>
             </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <label className="text-xs">
+                <span className="font-medium text-muted-foreground">WhatsApp Admin</span>
+                <input
+                  type="tel"
+                  name="admin_whatsapp"
+                  defaultValue={settings.admin_whatsapp ?? ""}
+                  placeholder="0812xxxxxxxx / 62812xxxxxxxx"
+                  className="mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm"
+                />
+              </label>
+              <label className="text-xs">
+                <span className="font-medium text-muted-foreground">Telepon Admin (opsional)</span>
+                <input
+                  type="tel"
+                  name="admin_phone"
+                  defaultValue={settings.admin_phone ?? ""}
+                  placeholder="0812xxxxxxxx"
+                  className="mt-1 h-10 w-full rounded-xl border border-border bg-background px-3 text-sm"
+                />
+              </label>
+            </div>
             <label className="block text-xs">
               <span className="font-medium text-muted-foreground">Kebijakan sewa</span>
               <textarea name="rental_policy" rows={3} defaultValue={settings.rental_policy} className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm" />
