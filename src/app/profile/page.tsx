@@ -11,6 +11,7 @@ import {
   User,
 } from "lucide-react";
 import { logoutAction } from "@/actions/auth";
+import { PasskeyManager } from "@/components/auth/passkey-manager";
 import { ProfileForm } from "@/components/auth/profile-form";
 import { ProfileFeedbackCard } from "@/components/feedback/profile-feedback-card";
 import { MobilePageHeader } from "@/components/layout/mobile-page-header";
@@ -18,6 +19,7 @@ import { InstallAppCard } from "@/components/pwa/install-app-card";
 import { requireUser } from "@/lib/auth";
 import { getRentalRules } from "@/lib/catalog";
 import { getCustomerFeedbacks } from "@/lib/feedback";
+import { createClient } from "@/lib/supabase/server";
 import { buildAdminWhatsAppUrl } from "@/lib/whatsapp";
 
 export const metadata: Metadata = {
@@ -30,7 +32,15 @@ export default async function ProfilePage() {
     requireUser("/profile"),
     getRentalRules(),
   ]);
-  const feedbacks = await getCustomerFeedbacks(user.id);
+  const [feedbacks, passkeysRes] = await Promise.all([
+    getCustomerFeedbacks(user.id),
+    (await createClient())
+      .from("passkey_credentials")
+      .select("id, device_label, created_at, last_used_at")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false }),
+  ]);
+  const passkeys = passkeysRes.data ?? [];
   const isAdmin = profile.role === "admin";
   const adminWaUrl = buildAdminWhatsAppUrl(
     rulesResult.rules.admin_whatsapp,
@@ -165,6 +175,18 @@ export default async function ProfilePage() {
             </div>
           </section>
         )}
+
+        <section className="rounded-3xl border border-border bg-card p-6 shadow-xs sm:p-8">
+          <h2 className="font-display text-lg font-semibold tracking-tight">
+            Login Sidik Jari
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Kelola passkey untuk masuk cepat dengan sidik jari atau Face ID.
+          </p>
+          <div className="mt-5">
+            <PasskeyManager passkeys={passkeys} />
+          </div>
+        </section>
 
         <div id="masukan">
           <ProfileFeedbackCard feedbacks={feedbacks} />
