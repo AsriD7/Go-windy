@@ -1,4 +1,4 @@
-import type { Json, UnitStatus } from "@/types/database";
+import type { Json } from "@/types/database";
 
 const rupiahFormatter = new Intl.NumberFormat("id-ID", {
   style: "currency",
@@ -44,31 +44,3 @@ export function parseBikeSpecs(specs: Json | null | undefined): BikeSpecItem[] {
     }));
 }
 
-export const UNIT_STATUS_META: Record<
-  UnitStatus,
-  {
-    label: string;
-    description: string;
-    badgeClassName: string;
-    isBookable: boolean;
-  }
-> = {
-  available: {
-    label: "Siap Disewa",
-    description: "Unit aktif dan dapat dipilih sesuai ketersediaan jadwal.",
-    badgeClassName: "bg-accent text-accent-foreground border-primary/20",
-    isBookable: true,
-  },
-  maintenance: {
-    label: "Perawatan",
-    description: "Sedang dalam pengecekan teknis atau servis berkala.",
-    badgeClassName: "bg-amber-500/10 text-amber-700 border-amber-500/30",
-    isBookable: false,
-  },
-  inactive: {
-    label: "Tidak Aktif",
-    description: "Sementara tidak beroperasi untuk penyewaan.",
-    badgeClassName: "bg-muted text-muted-foreground border-border",
-    isBookable: false,
-  },
-};

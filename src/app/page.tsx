@@ -9,6 +9,7 @@ import {
   CalendarCheck2,
 } from "lucide-react";
 import { HomeBikeCard } from "@/components/catalog/home-bike-card";
+import { BikeDetailSheetProvider } from "@/components/catalog/bike-detail-sheet";
 import { SiteHeader } from "@/components/layout/site-header";
 import { getOptionalAuth } from "@/lib/auth";
 import { getCatalogData } from "@/lib/catalog";
@@ -113,11 +114,13 @@ export default async function HomePage() {
           </div>
 
           {featuredBikes.length > 0 ? (
-            <div className="mt-4 flex snap-x snap-mandatory gap-3.5 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {featuredBikes.map((bike) => (
-                <HomeBikeCard key={bike.id} bike={bike} />
-              ))}
-            </div>
+            <BikeDetailSheetProvider>
+              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {featuredBikes.slice(0, 4).map((bike) => (
+                  <HomeBikeCard key={bike.id} bike={bike} />
+                ))}
+              </div>
+            </BikeDetailSheetProvider>
           ) : (
             <div className="mt-4 rounded-2xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">
               Belum ada sepeda yang tersedia saat ini.

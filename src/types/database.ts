@@ -7,7 +7,6 @@ export type Json =
   | Json[];
 
 export type UserRole = "customer" | "admin";
-export type UnitStatus = "available" | "maintenance" | "inactive";
 export type BookingStatus =
   | "pending_payment"
   | "pending_verification"
@@ -143,44 +142,6 @@ export interface Database {
             columns: ["category_id"];
             isOneToOne: false;
             referencedRelation: "categories";
-            referencedColumns: ["id"];
-          }
-        ];
-      };
-      bike_units: {
-        Row: {
-          id: string;
-          bike_id: string;
-          unit_code: string;
-          status: UnitStatus;
-          notes: string | null;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          bike_id: string;
-          unit_code: string;
-          status?: UnitStatus;
-          notes?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: {
-          id?: string;
-          bike_id?: string;
-          unit_code?: string;
-          status?: UnitStatus;
-          notes?: string | null;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: "bike_units_bike_id_fkey";
-            columns: ["bike_id"];
-            isOneToOne: false;
-            referencedRelation: "bikes";
             referencedColumns: ["id"];
           }
         ];
@@ -353,7 +314,6 @@ export interface Database {
         Row: {
           id: string;
           booking_id: string;
-          bike_unit_id: string | null;
           bike_id: string;
           unit_code: string | null;
           bike_name: string;
@@ -365,7 +325,6 @@ export interface Database {
         Insert: {
           id?: string;
           booking_id: string;
-          bike_unit_id?: string | null;
           bike_id: string;
           unit_code?: string | null;
           bike_name: string;
@@ -377,7 +336,6 @@ export interface Database {
         Update: {
           id?: string;
           booking_id?: string;
-          bike_unit_id?: string;
           bike_id?: string;
           unit_code?: string;
           bike_name?: string;
@@ -391,13 +349,6 @@ export interface Database {
             columns: ["booking_id"];
             isOneToOne: false;
             referencedRelation: "bookings";
-            referencedColumns: ["id"];
-          },
-          {
-            foreignKeyName: "booking_items_bike_unit_id_fkey";
-            columns: ["bike_unit_id"];
-            isOneToOne: false;
-            referencedRelation: "bike_units";
             referencedColumns: ["id"];
           },
           {
@@ -500,29 +451,6 @@ export interface Database {
         Args: Record<PropertyKey, never>;
         Returns: string;
       };
-      check_units_availability: {
-        Args: {
-          p_unit_ids: string[];
-          p_start_time: string;
-          p_end_time: string;
-        };
-        Returns: {
-          bike_unit_id: string;
-          unit_code: string;
-          is_available: boolean;
-          conflict_reason: string | null;
-        }[];
-      };
-      create_booking_with_hold: {
-        Args: {
-          p_unit_ids: string[];
-          p_start_time: string;
-          p_end_time: string;
-          p_payment_method_id: string;
-          p_notes?: string | null;
-        };
-        Returns: Json;
-      };
       cancel_customer_booking: {
         Args: {
           p_booking_id: string;
@@ -575,20 +503,9 @@ export interface Database {
           conflict_reason: string | null;
         }[];
       };
-      create_booking_simple: {
-        Args: {
-          p_bike_ids: string[];
-          p_start_time: string;
-          p_end_time: string;
-          p_payment_method_id: string;
-          p_notes?: string | null;
-        };
-        Returns: Json;
-      };
     };
     Enums: {
       user_role: UserRole;
-      unit_status: UnitStatus;
       booking_status: BookingStatus;
       payment_status: PaymentStatus;
       rental_status: RentalStatus;
@@ -603,7 +520,6 @@ export interface Database {
 export type Profile = Database["public"]["Tables"]["profiles"]["Row"];
 export type Category = Database["public"]["Tables"]["categories"]["Row"];
 export type Bike = Database["public"]["Tables"]["bikes"]["Row"];
-export type BikeUnit = Database["public"]["Tables"]["bike_units"]["Row"];
 export type PaymentMethod = Database["public"]["Tables"]["payment_methods"]["Row"];
 export type Settings = Database["public"]["Tables"]["settings"]["Row"];
 export type Booking = Database["public"]["Tables"]["bookings"]["Row"];

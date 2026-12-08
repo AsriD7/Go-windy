@@ -61,7 +61,6 @@ async function main() {
     "profiles",
     "categories",
     "bikes",
-    "bike_units",
     "payment_methods",
     "settings",
     "bookings",

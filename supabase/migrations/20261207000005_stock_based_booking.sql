@@ -69,17 +69,22 @@ begin
   booked as (
     select
       r.bike_id,
-      coalesce(sum(bi.quantity), 0)::integer as booked_qty
+      coalesce(agg.booked_qty, 0)::integer as booked_qty
     from req r
-    left join public.booking_items bi on bi.bike_id = r.bike_id
-    left join public.bookings bk on bk.id = bi.booking_id
-      and (
+    left join (
+      select
+        bi.bike_id,
+        sum(bi.quantity) as booked_qty
+      from public.booking_items bi
+      join public.bookings bk on bk.id = bi.booking_id
+      where (
         bk.booking_status in ('pending_verification', 'confirmed')
         or (bk.booking_status = 'pending_payment' and bk.hold_expires_at > now())
       )
-      and bk.start_time < v_effective_end
-      and bk.effective_end_time > p_start_time
-    group by r.bike_id
+        and bk.start_time < v_effective_end
+        and bk.effective_end_time > p_start_time
+      group by bi.bike_id
+    ) agg on agg.bike_id = r.bike_id
   )
   select
     r.bike_id,
@@ -203,10 +208,10 @@ begin
   returning id into v_booking_id;
 
   insert into public.booking_items (
-    booking_id, bike_unit_id, bike_id, unit_code, bike_name, hourly_rate, subtotal, quantity
+    booking_id, bike_id, unit_code, bike_name, hourly_rate, subtotal, quantity
   )
   select
-    v_booking_id, null, b.id, null, b.name, b.hourly_rate,
+    v_booking_id, b.id, null, b.name, b.hourly_rate,
     round(b.hourly_rate * v_duration_hours)::integer * req.quantity,
     req.quantity
   from (

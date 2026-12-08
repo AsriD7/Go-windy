@@ -10,7 +10,7 @@ import { getRentalRules } from "@/lib/catalog";
 export const metadata: Metadata = {
   title: "Keranjang Sepeda",
   description:
-    "Atur jadwal sewa bersama, cek ketersediaan stok sepeda, dan lanjutkan ke checkout.",
+    "Atur jadwal sewa bersama dan lanjutkan ke checkout. Cek ketersediaan bersama untuk beberapa sepeda.",
 };
 
 export default async function CartPage() {
@@ -38,8 +38,9 @@ export default async function CartPage() {
               Keranjang & Cek Jadwal
             </h1>
             <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-              Semua sepeda disewa pada tanggal dan jam yang sama. Periksa
-              ketersediaan stok sebelum lanjut ke pembayaran.
+              Semua sepeda disewa pada tanggal dan jam yang sama. Jika memilih
+              beberapa sepeda, periksa ketersediaannya bersama sebelum lanjut ke
+              pembayaran.
             </p>
           </div>
         </div>

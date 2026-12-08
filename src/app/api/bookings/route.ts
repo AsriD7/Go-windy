@@ -53,17 +53,6 @@ function isRpcBookingResult(value: unknown): value is RpcBookingResult {
   return typeof (value as Record<string, unknown>).ok === "boolean";
 }
 
-function isMissingRpcError(error: { code?: string; message?: string }): boolean {
-  return (
-    error.code === "PGRST202" ||
-    Boolean(
-      error.message?.includes(
-        "Could not find the function public.create_booking_simple"
-      )
-    )
-  );
-}
-
 export async function POST(request: Request) {
   if (!isSupabaseConfigured()) {
     return NextResponse.json(
@@ -89,11 +78,15 @@ export async function POST(request: Request) {
 
   const parsed = createBookingSchema.safeParse(rawBody);
   if (!parsed.success) {
+    const firstIssue = parsed.error.issues[0];
     return NextResponse.json(
       {
         ok: false,
         error: "VALIDATION_ERROR",
-        message: parsed.error.issues[0]?.message ?? "Data checkout tidak valid.",
+        message:
+          firstIssue?.code === "invalid_type"
+            ? "Data pesanan tidak lengkap atau tidak valid."
+            : firstIssue?.message ?? "Data checkout tidak valid.",
       },
       { status: 400 }
     );
@@ -139,25 +132,13 @@ export async function POST(request: Request) {
   const startIso = startDate.toISOString();
   const endIso = endDate.toISOString();
 
-  let rpcResult = await supabase.rpc("create_booking_simple", {
-    p_bike_ids: uniqueBikeIds,
+  const { data, error } = await supabase.rpc("create_booking_with_stock", {
+    p_items: uniqueBikeIds.map((bikeId) => ({ bike_id: bikeId, quantity: 1 })),
     p_start_time: startIso,
     p_end_time: endIso,
     p_payment_method_id: parsed.data.paymentMethodId,
     p_notes: normalizedNotes,
   });
-
-  if (rpcResult.error && isMissingRpcError(rpcResult.error)) {
-    rpcResult = await supabase.rpc("create_booking_with_stock", {
-      p_items: uniqueBikeIds.map((bikeId) => ({ bike_id: bikeId, quantity: 1 })),
-      p_start_time: startIso,
-      p_end_time: endIso,
-      p_payment_method_id: parsed.data.paymentMethodId,
-      p_notes: normalizedNotes,
-    });
-  }
-
-  const { data, error } = rpcResult;
 
   if (error) {
     return NextResponse.json(

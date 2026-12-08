@@ -1,7 +1,10 @@
+"use client";
+
 import Link from "next/link";
 import { Bike } from "lucide-react";
 import type { CatalogBikeItem } from "@/lib/catalog";
 import { formatRupiah } from "@/lib/format";
+import { useBikeSheet } from "@/components/catalog/bike-detail-sheet";
 
 interface BikeCardProps {
   bike: CatalogBikeItem;
@@ -9,9 +12,23 @@ interface BikeCardProps {
 
 /** Kartu sepeda ringkas: foto, kategori, nama, ketersediaan, harga. */
 export function BikeCard({ bike }: BikeCardProps) {
+  const { openBikeSheet } = useBikeSheet();
+
+  function handleClick(e: React.MouseEvent<HTMLAnchorElement>) {
+    // Mobile only: open bottom sheet instead of navigating.
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia("(max-width: 767px)").matches
+    ) {
+      e.preventDefault();
+      openBikeSheet(bike.slug);
+    }
+  }
+
   return (
     <Link
       href={`/katalog/${bike.slug}`}
+      onClick={handleClick}
       className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xs transition-all hover:border-primary/40 hover:shadow-sm"
     >
       <div className="relative aspect-4/3 w-full overflow-hidden bg-secondary/70">

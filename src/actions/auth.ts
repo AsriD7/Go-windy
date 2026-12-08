@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { isSupabaseConfigured } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -37,8 +38,20 @@ function mapAuthError(message: string): string {
   if (normalized.includes("user already registered")) {
     return "Email ini sudah terdaftar. Silakan masuk menggunakan akun yang ada.";
   }
+  if (normalized.includes("email rate limit exceeded")) {
+    return "Batas pengiriman email Supabase tercapai (maksimal 2 email per jam dengan layanan bawaan). Tunggu sekitar 1 jam, atau gunakan SMTP sendiri / nonaktifkan konfirmasi email untuk pengujian.";
+  }
+  if (
+    normalized.includes("only request this after") ||
+    normalized.includes("for security purposes")
+  ) {
+    return "Terlalu cepat mencoba lagi. Tunggu sekitar 1 menit lalu ulangi.";
+  }
   if (normalized.includes("rate limit")) {
     return "Terlalu banyak percobaan. Coba lagi beberapa saat.";
+  }
+  if (normalized.includes("email address") && normalized.includes("invalid")) {
+    return "Alamat email tidak valid. Gunakan alamat email yang benar.";
   }
   return `Terjadi kendala saat memproses permintaan autentikasi. Silakan coba lagi. [Debug: ${message}]`;
 }
@@ -130,10 +143,20 @@ export async function registerAction(
   }
 
   const supabase = await createClient();
+
+  const headerStore = await headers();
+  const forwardedHost = headerStore.get("x-forwarded-host");
+  const host = forwardedHost ?? headerStore.get("host");
+  const proto = headerStore.get("x-forwarded-proto") ?? "http";
+  const origin = host
+    ? `${proto}://${host}`
+    : process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+
   const { data, error } = await supabase.auth.signUp({
     email: parsed.data.email,
     password: parsed.data.password,
     options: {
+      emailRedirectTo: `${origin}/auth/callback`,
       data: {
         full_name: parsed.data.fullName,
         phone: parsed.data.phone,

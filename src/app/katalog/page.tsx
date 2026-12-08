@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Bike, Info, RotateCcw } from "lucide-react";
 import { BikeCard } from "@/components/catalog/bike-card";
+import { BikeDetailSheetProvider } from "@/components/catalog/bike-detail-sheet";
 import { CatalogFilters } from "@/components/catalog/catalog-filters";
 import { MobilePageHeader } from "@/components/layout/mobile-page-header";
 import { SiteHeader } from "@/components/layout/site-header";
@@ -68,14 +69,16 @@ export default async function CatalogPage({ searchParams }: CatalogPageProps) {
         </Suspense>
 
         {bikes.length > 0 ? (
-          <section
-            aria-label="Daftar model sepeda"
-            className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3"
-          >
-            {bikes.map((bike) => (
-              <BikeCard key={bike.id} bike={bike} />
-            ))}
-          </section>
+          <BikeDetailSheetProvider>
+            <section
+              aria-label="Daftar model sepeda"
+              className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3"
+            >
+              {bikes.map((bike) => (
+                <BikeCard key={bike.id} bike={bike} />
+              ))}
+            </section>
+          </BikeDetailSheetProvider>
         ) : (
           <section className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-border bg-card px-6 py-14 text-center">
             <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-secondary text-muted-foreground">

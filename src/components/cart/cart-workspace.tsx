@@ -94,6 +94,7 @@ export function CartWorkspace({
 
   const isCheckCurrent =
     checkState !== null && checkState.signature === currentSignature;
+  const requiresAvailabilityCheck = items.length > 1;
 
   const resultMap = useMemo(() => {
     const map = new Map<string, BikeAvailabilityResult>();
@@ -170,14 +171,20 @@ export function CartWorkspace({
     }
   }
 
+  const checkAllAvailable =
+    isCheckCurrent && Boolean(checkState?.results.every((r) => r.isAvailable));
+
   const canProceed =
     items.length > 0 &&
     validation.valid &&
-    isCheckCurrent &&
-    Boolean(checkState?.results.every((r) => r.isAvailable));
+    (!requiresAvailabilityCheck || checkAllAvailable);
 
   function handleProceed() {
-    if (!canProceed) {
+    if (!validation.valid) {
+      toast.error(validation.error ?? "Jadwal sewa tidak valid.");
+      return;
+    }
+    if (requiresAvailabilityCheck && !checkAllAvailable) {
       toast.error("Periksa ketersediaan dulu dan pastikan semua tersedia.");
       return;
     }
@@ -359,22 +366,29 @@ export function CartWorkspace({
           </div>
         ) : null}
 
-        {isCheckCurrent ? (
-          <div className="flex items-start gap-2 rounded-xl bg-secondary/70 px-3.5 py-2.5 text-xs">
-            {checkState?.results.every((r) => r.isAvailable) ? (
-              <>
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                <span>Semua sepeda tersedia. Lanjut ke checkout untuk mengunci {rules.hold_minutes} menit.</span>
-              </>
-            ) : (
-              <>
-                <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-                <span>Sebagian sepeda sudah dibooking. Hapus atau ubah jadwal, lalu cek ulang.</span>
-              </>
-            )}
-          </div>
+        {requiresAvailabilityCheck ? (
+          isCheckCurrent ? (
+            <div className="flex items-start gap-2 rounded-xl bg-secondary/70 px-3.5 py-2.5 text-xs">
+              {checkState?.results.every((r) => r.isAvailable) ? (
+                <>
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                  <span>Semua sepeda tersedia. Lanjut ke checkout untuk mengunci {rules.hold_minutes} menit.</span>
+                </>
+              ) : (
+                <>
+                  <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                  <span>Sebagian sepeda sudah dibooking. Hapus atau ubah jadwal, lalu cek ulang.</span>
+                </>
+              )}
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">Ketersediaan belum ditahan sampai Anda menuju pembayaran.</p>
+          )
         ) : (
-          <p className="text-xs text-muted-foreground">Ketersediaan belum ditahan sampai Anda menuju pembayaran.</p>
+          <div className="flex items-start gap-2 rounded-xl bg-secondary/70 px-3.5 py-2.5 text-xs">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+            <span>Ketersediaan dicek saat menambah ke keranjang. Stok divalidasi ulang saat lanjut ke pembayaran.</span>
+          </div>
         )}
       </section>
 
@@ -385,15 +399,17 @@ export function CartWorkspace({
           </span>
           <span className="font-display text-xl font-bold text-primary">{formatRupiah(totalEstimatedAmount)}</span>
         </div>
-        <button
-          type="button"
-          disabled={isChecking || !validation.valid}
-          onClick={handleCheckAvailability}
-          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary/30 bg-accent px-5 text-sm font-semibold text-accent-foreground hover:bg-accent/80 disabled:opacity-50"
-        >
-          {isChecking ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-          {isCheckCurrent ? "Validasi ulang" : "Cek ketersediaan"}
-        </button>
+        {requiresAvailabilityCheck ? (
+          <button
+            type="button"
+            disabled={isChecking || !validation.valid}
+            onClick={handleCheckAvailability}
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary/30 bg-accent px-5 text-sm font-semibold text-accent-foreground hover:bg-accent/80 disabled:opacity-50"
+          >
+            {isChecking ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+            {isCheckCurrent ? "Validasi ulang" : "Cek ketersediaan"}
+          </button>
+        ) : null}
         <button
           type="button"
           disabled={!canProceed}
@@ -428,7 +444,7 @@ export function CartWorkspace({
             >
               Lanjut bayar <ArrowRight className="h-4 w-4" />
             </button>
-          ) : (
+          ) : requiresAvailabilityCheck ? (
             <button
               type="button"
               disabled={isChecking || !validation.valid}
@@ -437,6 +453,14 @@ export function CartWorkspace({
             >
               {isChecking ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
               {isCheckCurrent ? "Validasi ulang" : "Cek"}
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled
+              className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+            >
+              Lanjut bayar <ArrowRight className="h-4 w-4" />
             </button>
           )}
         </div>

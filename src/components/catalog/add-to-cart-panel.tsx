@@ -33,9 +33,16 @@ interface AddToCartPanelProps {
   bike: CartBikeItem;
   rules: RentalRulesSummary;
   stock: number;
+  /** Saat dipakai di dalam bottom sheet: tanpa kartu & tanpa harga/stok duplikat. */
+  embedded?: boolean;
 }
 
-export function AddToCartPanel({ bike, rules, stock }: AddToCartPanelProps) {
+export function AddToCartPanel({
+  bike,
+  rules,
+  stock,
+  embedded = false,
+}: AddToCartPanelProps) {
   const router = useRouter();
   const { items, addBike, setSchedule } = useCart();
 
@@ -139,33 +146,48 @@ export function AddToCartPanel({ bike, rules, stock }: AddToCartPanelProps) {
   );
   const total = bike.hourlyRate * schedule.durationHours;
 
-  return (
-    <aside className="rounded-2xl border border-border bg-card p-5 shadow-[0_4px_24px_-8px_rgba(23,25,23,0.08)] sm:p-6">
-      {/* Harga utama & status ketersediaan */}
-      <div className="flex items-baseline justify-between gap-3">
-        <div className="flex items-baseline gap-1.5">
-          <span className="text-2xl font-bold tracking-tight tabular-nums text-foreground">
-            {formatRupiah(bike.hourlyRate)}
-          </span>
-          <span className="text-sm text-muted-foreground">/ jam</span>
-        </div>
+  const availabilityBadge =
+    isAvailable === true ? (
+      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+        <CheckCircle2 className="h-3.5 w-3.5" />
+        Tersedia
+      </span>
+    ) : isAvailable === false ? (
+      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-1 text-xs font-semibold text-amber-800">
+        <XCircle className="h-3.5 w-3.5" />
+        Penuh
+      </span>
+    ) : null;
 
-        {isAvailable === true ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            Tersedia
-          </span>
-        ) : isAvailable === false ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-1 text-xs font-semibold text-amber-800">
-            <XCircle className="h-3.5 w-3.5" />
-            Penuh
-          </span>
-        ) : (
-          <span className="text-xs font-medium text-muted-foreground">
-            {stock} unit armada
-          </span>
-        )}
-      </div>
+  return (
+    <aside
+      className={
+        embedded
+          ? "border-t border-border pt-5"
+          : "rounded-2xl border border-border bg-card p-5 shadow-[0_4px_24px_-8px_rgba(23,25,23,0.08)] sm:p-6"
+      }
+    >
+      {/* Harga utama & status ketersediaan */}
+      {embedded ? (
+        availabilityBadge ? (
+          <div className="flex justify-end">{availabilityBadge}</div>
+        ) : null
+      ) : (
+        <div className="flex items-baseline justify-between gap-3">
+          <div className="flex items-baseline gap-1.5">
+            <span className="text-2xl font-bold tracking-tight tabular-nums text-foreground">
+              {formatRupiah(bike.hourlyRate)}
+            </span>
+            <span className="text-sm text-muted-foreground">/ jam</span>
+          </div>
+
+          {availabilityBadge ?? (
+            <span className="text-xs font-medium text-muted-foreground">
+              {stock} unit armada
+            </span>
+          )}
+        </div>
+      )}
 
       {/* Grup input jadwal terpadu */}
       <div className="mt-5 overflow-hidden rounded-xl border border-input bg-background">

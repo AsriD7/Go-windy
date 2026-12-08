@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 };
 
 interface LoginPageProps {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string; error?: string }>;
 }
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
@@ -18,6 +18,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
     typeof params.next === "string" && params.next.startsWith("/")
       ? params.next
       : undefined;
+  const hasConfirmError = params.error === "confirm";
 
   return (
     <div className="flex min-h-dvh flex-col bg-background px-4 py-6 sm:px-6 sm:py-10">
@@ -53,6 +54,15 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           </p>
 
           <div className="mt-6">
+            {hasConfirmError ? (
+              <div
+                role="alert"
+                className="mb-4 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-3 text-sm text-destructive"
+              >
+                Tautan konfirmasi tidak valid atau sudah kedaluwarsa. Silakan
+                masuk, atau daftar ulang untuk meminta tautan baru.
+              </div>
+            ) : null}
             <LoginForm nextPath={nextPath} />
           </div>
 

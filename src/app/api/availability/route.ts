@@ -34,8 +34,15 @@ export async function POST(request: Request) {
 
   const parsed = baseSchema.safeParse(raw);
   if (!parsed.success) {
+    const firstIssue = parsed.error.issues[0];
     return NextResponse.json(
-      { ok: false, error: parsed.error.issues[0]?.message ?? "Parameter tidak valid." },
+      {
+        ok: false,
+        error:
+          firstIssue?.code === "invalid_type"
+            ? "Parameter ketersediaan tidak lengkap atau tidak valid."
+            : firstIssue?.message ?? "Parameter tidak valid.",
+      },
       { status: 400 }
     );
   }
