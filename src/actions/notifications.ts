@@ -23,7 +23,7 @@ export async function markNotificationReadAction(
     .eq("id", id)
     .eq("user_id", auth.user.id);
 
-  revalidatePath("/", "layout");
+  revalidatePath("/");
   return { ok: true };
 }
 
@@ -37,7 +37,7 @@ export async function markAllNotificationsReadAction(): Promise<NotificationActi
     .eq("user_id", auth.user.id)
     .eq("is_read", false);
 
-  revalidatePath("/", "layout");
+  revalidatePath("/");
   return { ok: true };
 }
 
@@ -80,7 +80,7 @@ export async function broadcastNotificationAction(
   }
 
   revalidatePath("/admin/notifications");
-  revalidatePath("/", "layout");
+  revalidatePath("/");
   return { ok: true, count: recipients.length };
 }
 
@@ -111,6 +111,6 @@ export async function deleteBroadcastAction(
   }
 
   revalidatePath("/admin/notifications");
-  revalidatePath("/", "layout");
+  revalidatePath("/");
   return { ok: true };
 }
