@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, Bike } from "lucide-react";
 import { LoginForm } from "@/components/auth/login-form";
+import { PasskeyLoginButton } from "@/components/auth/passkey-login-button";
 
 export const metadata: Metadata = {
   title: "Masuk",
@@ -64,6 +65,14 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
               </div>
             ) : null}
             <LoginForm nextPath={nextPath} />
+
+            <div className="my-4 flex items-center gap-3">
+              <span className="h-px flex-1 bg-border" />
+              <span className="text-xs text-muted-foreground">atau</span>
+              <span className="h-px flex-1 bg-border" />
+            </div>
+
+            <PasskeyLoginButton nextPath={nextPath} />
           </div>
 
           <div className="mt-6 border-t border-border pt-5 text-center text-sm text-muted-foreground">
