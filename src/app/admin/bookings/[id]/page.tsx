@@ -1,11 +1,22 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Check, Clock, FileText, X } from "lucide-react";
+import {
+  AlertOctagon,
+  ArrowLeft,
+  Check,
+  Clock,
+  Eye,
+  FileText,
+  Phone,
+  X,
+} from "lucide-react";
 import {
   rejectPaymentAction,
-  updateRentalStatusAction,
   verifyPaymentAction,
 } from "@/actions/admin";
+import { RentalStatusControl } from "@/components/admin/rental-status-control";
+import { RentalCountdown } from "@/components/bookings/rental-countdown";
+import { ImagePreviewTrigger } from "@/components/ui/image-preview-modal";
 import { getAdminBookingById } from "@/lib/admin";
 import {
   BOOKING_STATUS_META,
@@ -13,6 +24,8 @@ import {
   RENTAL_STATUS_META,
   formatBookingDateTime,
   formatBookingTimeRange,
+  getBookingLateInfo,
+  isActiveRentalStatus,
 } from "@/lib/booking-status";
 import { formatRupiah } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -31,8 +44,13 @@ export default async function AdminBookingDetailPage({
   const bookingMeta = BOOKING_STATUS_META[booking.booking_status];
   const paymentMeta = PAYMENT_STATUS_META[booking.payment_status];
   const rentalMeta = RENTAL_STATUS_META[booking.rental_status];
+  const lateInfo = getBookingLateInfo(booking);
+  const isActiveRental =
+    booking.booking_status === "confirmed" &&
+    isActiveRentalStatus(booking.rental_status);
   const canVerify = booking.booking_status === "pending_verification";
   const proofUrl = booking.payment?.proof_signed_url ?? null;
+  const customerPhone = booking.customer?.phone?.trim() || null;
 
   return (
     <div className="space-y-5">
@@ -43,6 +61,46 @@ export default async function AdminBookingDetailPage({
         <ArrowLeft className="h-4 w-4" />
         Kembali ke daftar booking
       </Link>
+
+      {lateInfo.isCurrentlyOverdue ? (
+        <div
+          role="alert"
+          className="flex flex-col gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-4 text-destructive sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-destructive text-white">
+              <AlertOctagon className="h-5 w-5" />
+            </span>
+            <div>
+              <p className="text-sm font-semibold">
+                Pelanggan Terlambat Mengembalikan Unit ({lateInfo.lateLabel})
+              </p>
+              <p className="mt-0.5 text-xs text-destructive/90">
+                Batas pengembalian berakhir pada{" "}
+                {formatBookingDateTime(booking.end_time)}. Segera hubungi
+                pelanggan atau tandai selesai saat unit sudah diterima.
+              </p>
+            </div>
+          </div>
+          {customerPhone ? (
+            <a
+              href={`tel:${customerPhone}`}
+              className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-destructive px-3.5 text-xs font-semibold text-white transition-opacity hover:opacity-90"
+            >
+              <Phone className="h-3.5 w-3.5" />
+              Hubungi {customerPhone}
+            </a>
+          ) : null}
+        </div>
+      ) : lateInfo.wasReturnedLate ? (
+        <div className="flex items-center gap-2.5 rounded-2xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs font-medium text-amber-900 dark:text-amber-200">
+          <Clock className="h-4 w-4 shrink-0" />
+          <span>
+            Unit dikembalikan terlambat {lateInfo.lateLabel} dari batas jadwal ({" "}
+            {formatBookingDateTime(booking.end_time)}).
+          </span>
+        </div>
+      ) : null}
 
       <div className="rounded-2xl border border-border bg-card p-5 shadow-xs">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -88,6 +146,20 @@ export default async function AdminBookingDetailPage({
             </dd>
           </div>
         </dl>
+
+        {isActiveRental ? (
+          <div className="mt-4">
+            <RentalCountdown
+              bookingId={booking.id}
+              bookingCode={booking.booking_code}
+              startTime={booking.start_time}
+              endTime={booking.end_time}
+              rentalStatus={booking.rental_status}
+              variant="compact"
+              enableToastAlerts={false}
+            />
+          </div>
+        ) : null}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -108,14 +180,23 @@ export default async function AdminBookingDetailPage({
                   <span className="text-sm font-medium">Buka dokumen PDF</span>
                 </a>
               ) : (
-                <a href={proofUrl} target="_blank" rel="noopener noreferrer">
+                <ImagePreviewTrigger
+                  src={proofUrl}
+                  alt="Bukti pembayaran"
+                  title={`Bukti Pembayaran â€” ${booking.booking_code}`}
+                  className="w-full cursor-zoom-in overflow-hidden rounded-xl border border-border bg-background"
+                >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={proofUrl}
                     alt="Bukti pembayaran"
-                    className="max-h-80 w-full rounded-xl border border-border object-contain"
+                    className="max-h-80 w-full object-contain transition-opacity group-hover:opacity-90"
                   />
-                </a>
+                  <span className="pointer-events-none absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-md bg-black/70 px-2.5 py-1 text-xs font-medium text-white opacity-90 transition-opacity group-hover:opacity-100">
+                    <Eye className="h-3.5 w-3.5" />
+                    Perbesar
+                  </span>
+                </ImagePreviewTrigger>
               )}
 
               {booking.payment?.notes ? (
@@ -181,31 +262,12 @@ export default async function AdminBookingDetailPage({
           </ul>
 
           {booking.booking_status === "confirmed" ? (
-            <form action={updateRentalStatusAction} className="mt-3 space-y-2 border-t border-border/70 pt-3">
-              <input type="hidden" name="bookingId" value={booking.id} />
-              <label className="block text-xs font-medium text-muted-foreground">
-                Status penyewaan
-              </label>
-              <div className="flex gap-2">
-                <select
-                  name="rentalStatus"
-                  defaultValue={booking.rental_status}
-                  className="h-10 flex-1 rounded-xl border border-border bg-background px-3 text-sm focus:border-primary/40 focus:outline-none"
-                >
-                  <option value="not_picked_up">Belum diambil</option>
-                  <option value="rented">Sedang disewa</option>
-                  <option value="awaiting_return">Menunggu pengembalian</option>
-                  <option value="completed">Selesai</option>
-                  <option value="overdue">Terlambat</option>
-                </select>
-                <button
-                  type="submit"
-                  className="inline-flex h-10 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:opacity-90"
-                >
-                  Simpan
-                </button>
-              </div>
-            </form>
+            <RentalStatusControl
+              bookingId={booking.id}
+              currentStatus={booking.rental_status}
+              pickedUpAt={booking.picked_up_at}
+              returnedAt={booking.returned_at}
+            />
           ) : null}
         </section>
       </div>

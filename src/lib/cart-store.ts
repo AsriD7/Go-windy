@@ -11,6 +11,14 @@ export interface CartBikeItem {
   categoryCode: string;
   hourlyRate: number;
   imageUrl: string | null;
+  checkedScheduleKey?: string | null;
+}
+
+export function getScheduleKey(schedule: ScheduleSelection): string {
+  const duration = Number.isFinite(Number(schedule.durationHours))
+    ? Math.floor(Number(schedule.durationHours))
+    : 1;
+  return `${schedule.date}|${schedule.startTime}|${duration}`;
 }
 
 export interface CartState {
@@ -77,6 +85,8 @@ function normalizeCartBike(value: unknown): CartBikeItem | null {
     categoryCode: typeof r.categoryCode === "string" ? r.categoryCode : "",
     hourlyRate: rate,
     imageUrl: typeof r.imageUrl === "string" ? r.imageUrl : null,
+    checkedScheduleKey:
+      typeof r.checkedScheduleKey === "string" ? r.checkedScheduleKey : null,
   };
 }
 
@@ -151,9 +161,53 @@ export function addBikeToCart(item: CartBikeItem): boolean {
   const normalized = normalizeCartBike(item);
   if (!normalized) return false;
   const current = getSnapshot();
-  if (current.items.some((i) => i.bikeId === normalized.bikeId)) return false;
+  const existingIndex = current.items.findIndex(
+    (i) => i.bikeId === normalized.bikeId
+  );
+  if (existingIndex !== -1) {
+    if (normalized.checkedScheduleKey) {
+      const updatedItems = current.items.map((existing, idx) =>
+        idx === existingIndex
+          ? { ...existing, checkedScheduleKey: normalized.checkedScheduleKey }
+          : existing
+      );
+      persistState({ ...current, items: updatedItems });
+    }
+    return false;
+  }
   persistState({ ...current, items: [...current.items, normalized] });
   return true;
+}
+
+export function markBikesAvailabilityForSchedule(
+  availableBikeIds: string[],
+  unavailableBikeIds: string[],
+  schedule: ScheduleSelection
+): void {
+  const current = getSnapshot();
+  const scheduleKey = getScheduleKey(schedule);
+  const availableSet = new Set(availableBikeIds);
+  const unavailableSet = new Set(unavailableBikeIds);
+  let changed = false;
+
+  const nextItems = current.items.map((item) => {
+    if (availableSet.has(item.bikeId)) {
+      if (item.checkedScheduleKey !== scheduleKey) {
+        changed = true;
+        return { ...item, checkedScheduleKey: scheduleKey };
+      }
+    } else if (unavailableSet.has(item.bikeId)) {
+      if (item.checkedScheduleKey === scheduleKey) {
+        changed = true;
+        return { ...item, checkedScheduleKey: null };
+      }
+    }
+    return item;
+  });
+
+  if (changed) {
+    persistState({ ...current, items: nextItems });
+  }
 }
 
 export function removeBikeFromCart(bikeId: string): void {
@@ -183,6 +237,7 @@ export function useCart() {
     addBike: addBikeToCart,
     removeBike: removeBikeFromCart,
     setSchedule: setCartSchedule,
+    markBikesAvailability: markBikesAvailabilityForSchedule,
     clearCart,
   };
 }

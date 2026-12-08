@@ -1,7 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ImageIcon, Loader2, X } from "lucide-react";
+import { Eye, ImageIcon, Loader2, X } from "lucide-react";
+import { ImagePreviewModal } from "@/components/ui/image-preview-modal";
+import { compressImageToWebp } from "@/lib/image-compress";
 
 type Bucket = "bike-images" | "payment-qris";
 
@@ -21,6 +23,7 @@ export function ImageUploadInput({
   const [url, setUrl] = useState<string | null>(defaultValue);
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   async function handleFile(file: File | null) {
@@ -28,8 +31,12 @@ export function ImageUploadInput({
     setError(null);
     setIsUploading(true);
     try {
+      const processedFile = await compressImageToWebp(file, {
+        maxDimension: bucket === "payment-qris" ? 1200 : 1600,
+        quality: bucket === "payment-qris" ? 0.92 : 0.82,
+      });
       const body = new FormData();
-      body.append("file", file);
+      body.append("file", processedFile);
       body.append("bucket", bucket);
       const res = await fetch("/api/admin/upload", { method: "POST", body });
       const data = (await res.json()) as { ok?: boolean; url?: string; message?: string };
@@ -59,8 +66,23 @@ export function ImageUploadInput({
 
       {url ? (
         <div className="relative overflow-hidden rounded-xl border border-border bg-background">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={url} alt={label} className="h-28 w-full object-cover" />
+          <button
+            type="button"
+            onClick={() => setIsPreviewOpen(true)}
+            aria-label={`Pratinjau ${label.toLowerCase()}`}
+            className="group relative block w-full cursor-zoom-in focus:outline-none"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={url}
+              alt={label}
+              className="h-28 w-full object-cover transition-opacity group-hover:opacity-90"
+            />
+            <span className="pointer-events-none absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded-md bg-black/70 px-2 py-0.5 text-[11px] font-medium text-white opacity-90 transition-opacity group-hover:opacity-100">
+              <Eye className="h-3 w-3" />
+              Pratinjau
+            </span>
+          </button>
           <button
             type="button"
             onClick={() => setUrl(null)}
@@ -100,6 +122,13 @@ export function ImageUploadInput({
       {error ? (
         <p className="mt-1 text-xs text-destructive">{error}</p>
       ) : null}
+
+      <ImagePreviewModal
+        src={isPreviewOpen ? url : null}
+        alt={label}
+        title={label}
+        onClose={() => setIsPreviewOpen(false)}
+      />
     </div>
   );
 }

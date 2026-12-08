@@ -10,6 +10,7 @@ import type {
   PaymentMethod,
   PaymentStatus,
   Profile,
+  RentalStatus,
   Settings,
 } from "@/types/database";
 
@@ -28,6 +29,7 @@ export interface AdminDashboardStats {
   confirmedToday: number;
   revenueVerified: number;
   activeRentals: number;
+  overdueRentals: number;
   totalCustomers: number;
   totalUnits: number;
   availableUnits: number;
@@ -41,6 +43,21 @@ export interface AdminCustomerRow extends Profile {
 
 const PAYMENT_PROOF_BUCKET = "payment-proofs";
 
+/**
+ * Sinkronkan otomatis penyewaan aktif yang sudah melewati end_time menjadi overdue.
+ */
+async function syncOverdueRentals(
+  supabase: Awaited<ReturnType<typeof createClient>>
+): Promise<void> {
+  const nowIso = new Date().toISOString();
+  await supabase
+    .from("bookings")
+    .update({ rental_status: "overdue", updated_at: nowIso })
+    .eq("booking_status", "confirmed")
+    .in("rental_status", ["rented", "awaiting_return"])
+    .lt("end_time", nowIso);
+}
+
 export async function getAdminDashboardStats(): Promise<AdminDashboardStats> {
   if (!isSupabaseConfigured()) {
     return {
@@ -49,6 +66,7 @@ export async function getAdminDashboardStats(): Promise<AdminDashboardStats> {
       confirmedToday: 0,
       revenueVerified: 0,
       activeRentals: 0,
+      overdueRentals: 0,
       totalCustomers: 0,
       totalUnits: 0,
       availableUnits: 0,
@@ -56,11 +74,12 @@ export async function getAdminDashboardStats(): Promise<AdminDashboardStats> {
   }
 
   const supabase = await createClient();
+  await syncOverdueRentals(supabase);
   const startOfDay = new Date();
   startOfDay.setHours(0, 0, 0, 0);
 
   const [bookingsRes, bikesRes, profilesRes, paymentsRes] = await Promise.all([
-    supabase.from("bookings").select("booking_status, rental_status, created_at"),
+    supabase.from("bookings").select("booking_status, rental_status, end_time, created_at"),
     supabase.from("bikes").select("stock, is_active"),
     supabase.from("profiles").select("id, role"),
     supabase.from("payments").select("amount, status"),
@@ -70,6 +89,7 @@ export async function getAdminDashboardStats(): Promise<AdminDashboardStats> {
   const bikes = bikesRes.data ?? [];
   const profiles = profilesRes.data ?? [];
   const payments = paymentsRes.data ?? [];
+  const nowMs = Date.now();
 
   const pendingVerification = bookings.filter(
     (b) => b.booking_status === "pending_verification"
@@ -80,7 +100,18 @@ export async function getAdminDashboardStats(): Promise<AdminDashboardStats> {
       new Date(b.created_at).getTime() >= startOfDay.getTime()
   ).length;
   const activeRentals = bookings.filter(
-    (b) => b.rental_status === "rented" || b.rental_status === "awaiting_return"
+    (b) =>
+      b.booking_status === "confirmed" &&
+      (b.rental_status === "rented" ||
+        b.rental_status === "awaiting_return" ||
+        b.rental_status === "overdue")
+  ).length;
+  const overdueRentals = bookings.filter(
+    (b) =>
+      b.booking_status === "confirmed" &&
+      (b.rental_status === "overdue" ||
+        ((b.rental_status === "rented" || b.rental_status === "awaiting_return") &&
+          new Date(b.end_time).getTime() < nowMs))
   ).length;
   const revenueVerified = payments
     .filter((p) => p.status === "verified")
@@ -92,6 +123,7 @@ export async function getAdminDashboardStats(): Promise<AdminDashboardStats> {
     confirmedToday,
     revenueVerified,
     activeRentals,
+    overdueRentals,
     totalCustomers: profiles.filter((p) => p.role === "customer").length,
     totalUnits: bikes.reduce((sum, b) => sum + b.stock, 0),
     availableUnits: bikes
@@ -102,6 +134,7 @@ export async function getAdminDashboardStats(): Promise<AdminDashboardStats> {
 
 export interface AdminBookingFilter {
   status?: BookingStatus | "all";
+  rentalStatus?: RentalStatus | "all";
   paymentStatus?: PaymentStatus | "all";
   search?: string;
 }
@@ -112,7 +145,10 @@ export async function getAdminBookings(
   if (!isSupabaseConfigured()) return [];
 
   const supabase = await createClient();
-  await supabase.rpc("expire_stale_holds");
+  await Promise.all([
+    supabase.rpc("expire_stale_holds"),
+    syncOverdueRentals(supabase),
+  ]);
 
   let query = supabase
     .from("bookings")
@@ -122,6 +158,9 @@ export async function getAdminBookings(
 
   if (filter.status && filter.status !== "all") {
     query = query.eq("booking_status", filter.status);
+  }
+  if (filter.rentalStatus && filter.rentalStatus !== "all") {
+    query = query.eq("rental_status", filter.rentalStatus);
   }
   if (filter.paymentStatus && filter.paymentStatus !== "all") {
     query = query.eq("payment_status", filter.paymentStatus);
@@ -145,7 +184,7 @@ export async function getAdminBookings(
       .order("created_at", { ascending: false }),
     supabase
       .from("profiles")
-      .select("id, full_name")
+      .select("id, full_name, phone")
       .in("id", userIds.length > 0 ? userIds : ["00000000-0000-0000-0000-000000000000"]),
   ]);
 
@@ -209,7 +248,10 @@ export async function getAdminBookingById(
   if (!isSupabaseConfigured()) return null;
 
   const supabase = await createClient();
-  await supabase.rpc("expire_stale_holds");
+  await Promise.all([
+    supabase.rpc("expire_stale_holds"),
+    syncOverdueRentals(supabase),
+  ]);
 
   const { data: booking } = await supabase
     .from("bookings")

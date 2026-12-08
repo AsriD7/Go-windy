@@ -49,12 +49,12 @@ export default async function HomePage() {
 
       <main className="mx-auto max-w-5xl px-4 pb-24 pt-4 sm:px-6 sm:pt-10">
         {/* Heading */}
-        <h1 className="font-display text-3xl leading-tight font-semibold tracking-tight text-foreground sm:text-4xl">
+        <h1 className="hidden font-display text-3xl leading-tight font-semibold tracking-tight text-foreground sm:text-4xl md:block">
           Mau gowes ke mana?
         </h1>
 
         {/* Hero hijau tua */}
-        <section className="mt-4 overflow-hidden rounded-3xl bg-primary p-6 text-primary-foreground sm:p-8">
+        <section className="mt-4 hidden overflow-hidden rounded-3xl bg-primary p-6 text-primary-foreground sm:p-8 md:block">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-lime px-3 py-1 text-[11px] font-bold tracking-wide text-lime-foreground uppercase">
             Sedikit jeda, banyak cerita
           </span>
@@ -68,7 +68,7 @@ export default async function HomePage() {
         </section>
 
         {/* Search */}
-        <form action="/katalog" className="mt-4">
+        <form action="/katalog" className="md:mt-4">
           <div className="flex items-center gap-2.5 rounded-2xl border border-border bg-card px-4 py-3 shadow-xs focus-within:border-primary/40">
             <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
             <input

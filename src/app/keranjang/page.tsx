@@ -24,12 +24,12 @@ export default async function CartPage() {
       <MobilePageHeader title="Keranjang" backHref="/katalog" />
       <SiteHeader activePath="cart" />
 
-      <main className="mx-auto max-w-5xl space-y-6 px-4 pb-20 pt-6 sm:px-6 sm:pt-10">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <main className="mx-auto max-w-5xl space-y-6 px-4 pb-20 pt-4 sm:px-6 md:pt-10">
+        <div className="hidden flex-col gap-3 md:flex md:flex-row md:items-end md:justify-between">
           <div>
             <Link
               href="/katalog"
-              className="hidden items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground sm:inline-flex"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
             >
               <ArrowLeft className="h-4 w-4" />
               Lanjut Pilih Sepeda

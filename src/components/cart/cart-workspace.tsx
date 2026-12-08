@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import type { RentalRulesSummary } from "@/lib/catalog";
-import { useCart } from "@/lib/cart-store";
+import { getScheduleKey, useCart } from "@/lib/cart-store";
 import { formatRupiah } from "@/lib/format";
 import {
   formatLocalDateInput,
@@ -56,7 +56,14 @@ export function CartWorkspace({
   isPreviewMode,
 }: CartWorkspaceProps) {
   const router = useRouter();
-  const { items, schedule, removeBike, setSchedule, clearCart } = useCart();
+  const {
+    items,
+    schedule,
+    removeBike,
+    setSchedule,
+    markBikesAvailability,
+    clearCart,
+  } = useCart();
 
   const [fallbackSchedule] = useState<ScheduleSelection>(() =>
     getDefaultSchedule(rules)
@@ -87,14 +94,27 @@ export function CartWorkspace({
     ? Number(activeSchedule.durationHours)
     : rules.min_rental_hours;
 
+  const activeScheduleKey = useMemo(
+    () =>
+      getScheduleKey({
+        date: activeSchedule.date,
+        startTime: activeSchedule.startTime,
+        durationHours: safeDurationHours,
+      }),
+    [activeSchedule.date, activeSchedule.startTime, safeDurationHours]
+  );
+
   const currentSignature = useMemo(() => {
     const key = items.map((i) => i.bikeId).sort().join(",");
-    return `${key}|${activeSchedule.date}|${activeSchedule.startTime}|${safeDurationHours}`;
-  }, [items, activeSchedule.date, activeSchedule.startTime, safeDurationHours]);
+    return `${key}|${activeScheduleKey}`;
+  }, [items, activeScheduleKey]);
 
   const isCheckCurrent =
     checkState !== null && checkState.signature === currentSignature;
-  const requiresAvailabilityCheck = items.length > 1;
+  const allVerifiedForCurrentSchedule =
+    items.length > 0 &&
+    items.every((item) => item.checkedScheduleKey === activeScheduleKey);
+  const requiresAvailabilityCheck = !allVerifiedForCurrentSchedule;
 
   const resultMap = useMemo(() => {
     const map = new Map<string, BikeAvailabilityResult>();
@@ -160,6 +180,17 @@ export function CartWorkspace({
         return;
       }
       setCheckState({ signature: currentSignature, results: data.results });
+      const availableIds = data.results
+        .filter((r) => r.isAvailable)
+        .map((r) => r.bikeId);
+      const unavailableIds = data.results
+        .filter((r) => !r.isAvailable)
+        .map((r) => r.bikeId);
+      markBikesAvailability(availableIds, unavailableIds, {
+        date: activeSchedule.date,
+        startTime: activeSchedule.startTime,
+        durationHours: safeDurationHours,
+      });
       if (data.allAvailable) toast.success("Semua sepeda tersedia pada jadwal ini.");
       else toast.warning("Sebagian sepeda tidak tersedia pada jadwal ini.");
     } catch {
@@ -171,21 +202,16 @@ export function CartWorkspace({
     }
   }
 
-  const checkAllAvailable =
-    isCheckCurrent && Boolean(checkState?.results.every((r) => r.isAvailable));
-
   const canProceed =
-    items.length > 0 &&
-    validation.valid &&
-    (!requiresAvailabilityCheck || checkAllAvailable);
+    items.length > 0 && validation.valid && allVerifiedForCurrentSchedule;
 
   function handleProceed() {
     if (!validation.valid) {
       toast.error(validation.error ?? "Jadwal sewa tidak valid.");
       return;
     }
-    if (requiresAvailabilityCheck && !checkAllAvailable) {
-      toast.error("Periksa ketersediaan dulu dan pastikan semua tersedia.");
+    if (!allVerifiedForCurrentSchedule) {
+      toast.error("Jadwal berubah atau belum dicek. Periksa ketersediaan dulu.");
       return;
     }
     setSchedule(activeSchedule);
@@ -272,6 +298,10 @@ export function CartWorkspace({
                     <XCircle className="h-3 w-3" /> {result.conflictReason ?? "Tidak tersedia"}
                   </span>
                 )
+              ) : item.checkedScheduleKey === activeScheduleKey ? (
+                <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-accent-foreground">
+                  <CheckCircle2 className="h-3 w-3" /> Tersedia
+                </span>
               ) : null}
             </div>
           );
@@ -366,28 +396,20 @@ export function CartWorkspace({
           </div>
         ) : null}
 
-        {requiresAvailabilityCheck ? (
-          isCheckCurrent ? (
-            <div className="flex items-start gap-2 rounded-xl bg-secondary/70 px-3.5 py-2.5 text-xs">
-              {checkState?.results.every((r) => r.isAvailable) ? (
-                <>
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                  <span>Semua sepeda tersedia. Lanjut ke checkout untuk mengunci {rules.hold_minutes} menit.</span>
-                </>
-              ) : (
-                <>
-                  <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-                  <span>Sebagian sepeda sudah dibooking. Hapus atau ubah jadwal, lalu cek ulang.</span>
-                </>
-              )}
-            </div>
-          ) : (
-            <p className="text-xs text-muted-foreground">Ketersediaan belum ditahan sampai Anda menuju pembayaran.</p>
-          )
-        ) : (
+        {allVerifiedForCurrentSchedule ? (
           <div className="flex items-start gap-2 rounded-xl bg-secondary/70 px-3.5 py-2.5 text-xs">
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-            <span>Ketersediaan dicek saat menambah ke keranjang. Stok divalidasi ulang saat lanjut ke pembayaran.</span>
+            <span>Ketersediaan sudah terverifikasi untuk jadwal ini. Stok divalidasi ulang saat lanjut ke pembayaran.</span>
+          </div>
+        ) : isCheckCurrent ? (
+          <div className="flex items-start gap-2 rounded-xl bg-secondary/70 px-3.5 py-2.5 text-xs">
+            <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+            <span>Sebagian sepeda tidak tersedia pada jadwal ini. Hapus atau ubah jadwal, lalu cek ulang.</span>
+          </div>
+        ) : (
+          <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-900">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>Jadwal berubah atau belum dicek untuk semua sepeda. Cek ketersediaan dulu sebelum lanjut.</span>
           </div>
         )}
       </section>

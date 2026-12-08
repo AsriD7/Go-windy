@@ -51,9 +51,22 @@ export function CheckoutWorkspace({
   const router = useRouter();
   const { items, schedule, clearCart } = useCart();
 
+  const qrisMethods = useMemo(
+    () => paymentMethods.filter((method) => method.type === "qris"),
+    [paymentMethods]
+  );
+  const bankMethods = useMemo(
+    () => paymentMethods.filter((method) => method.type === "bank_transfer"),
+    [paymentMethods]
+  );
   const [selectedMethodId, setSelectedMethodId] = useState<string>(
     paymentMethods[0]?.id ?? ""
   );
+  const selectedMethod = useMemo(
+    () => paymentMethods.find((method) => method.id === selectedMethodId) ?? null,
+    [paymentMethods, selectedMethodId]
+  );
+  const activePaymentType = selectedMethod?.type ?? paymentMethods[0]?.type ?? "qris";
   const [agreedToPolicy, setAgreedToPolicy] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -230,28 +243,30 @@ export function CheckoutWorkspace({
     !isSubmitting && Boolean(selectedMethodId) && agreedToPolicy && !isPreviewMode;
 
   return (
-    <form onSubmit={handleConfirmBooking} className="space-y-5 pb-28 md:pb-0">
-      <div className="flex items-center gap-2 text-xs font-semibold">
-        <span className="text-muted-foreground">01 Jadwal</span>
-        <span className="text-muted-foreground/50">-</span>
-        <span className="text-primary">02 Ringkasan</span>
-        <span className="text-muted-foreground/50">-</span>
-        <span className="text-muted-foreground">03 Bayar</span>
-      </div>
+    <form onSubmit={handleConfirmBooking} className="space-y-6 pb-28 md:pb-0">
+      <div className="hidden space-y-3 md:block">
+        <div className="flex items-center gap-2 text-xs font-semibold">
+          <span className="text-muted-foreground">01 Jadwal</span>
+          <span className="text-muted-foreground/50">-</span>
+          <span className="text-primary">02 Ringkasan</span>
+          <span className="text-muted-foreground/50">-</span>
+          <span className="text-muted-foreground">03 Bayar</span>
+        </div>
 
-      <div>
-        <h2 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">
-          Siap untuk berangkat?
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Pastikan detail pesanan sudah sesuai.
-        </p>
+        <div>
+          <h2 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">
+            Siap untuk berangkat?
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Pastikan detail pesanan sudah sesuai.
+          </p>
+        </div>
       </div>
 
       {isPreviewMode ? (
         <div
           role="status"
-          className="flex items-start gap-2.5 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs leading-relaxed text-amber-900"
+          className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs leading-relaxed text-amber-900"
         >
           <Info className="mt-0.5 h-4 w-4 shrink-0" />
           <p>
@@ -264,7 +279,7 @@ export function CheckoutWorkspace({
       {submitError ? (
         <div
           role="alert"
-          className="flex flex-col gap-3 rounded-2xl border border-destructive/30 bg-destructive/10 p-4 sm:flex-row sm:items-center sm:justify-between"
+          className="flex flex-col gap-3 rounded-xl border border-destructive/30 bg-destructive/10 p-4 sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="flex items-start gap-2.5 text-sm text-destructive">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -285,140 +300,184 @@ export function CheckoutWorkspace({
         </div>
       ) : null}
 
-      <section className="rounded-2xl bg-primary p-5 text-primary-foreground">
-        <p className="text-[11px] font-semibold tracking-wider text-lime uppercase">
-          Jadwal penyewaan
-        </p>
-        <p className="mt-1 font-display text-xl font-semibold">
-          {formatReadableDate(schedule.date)}
-        </p>
-        <p className="mt-1 text-sm text-primary-foreground/80">
-          {formatTimeRange(schedule.startTime, durationHours)} /{" "}
-          {durationHours} jam
-        </p>
-      </section>
+      {/* Satu ringkasan pesanan terpadu: jadwal, unit, dan total */}
+      <section className="overflow-hidden rounded-2xl border border-border/80 bg-card">
+        <div className="border-b border-border/70 px-5 py-4">
+          <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+            Jadwal penyewaan
+          </p>
+          <p className="mt-1 font-display text-lg font-semibold text-foreground sm:text-xl">
+            {formatReadableDate(schedule.date)}
+          </p>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            {formatTimeRange(schedule.startTime, durationHours)} &middot; {durationHours} jam
+          </p>
+        </div>
 
-      <section className="rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-5">
-        <h3 className="text-sm font-semibold text-foreground">
-          {items.length} sepeda pilihan Anda
-        </h3>
-        <ul className="mt-3 space-y-2">
-          {items.map((item) => {
-            const isConflicting = conflictSet.has(item.bikeId);
-            return (
-              <li
-                key={item.bikeId}
-                className={`flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 ${
-                  isConflicting ? "bg-destructive/5" : "bg-secondary/50"
-                }`}
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-foreground">
-                    {item.bikeName}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    {item.categoryName}
-                    {isConflicting ? (
-                      <span className="ml-1.5 font-semibold text-destructive">
-                        / Bentrok
-                      </span>
-                    ) : null}
-                  </p>
-                </div>
-                <p className="shrink-0 text-sm font-bold text-foreground">
-                  {formatRupiah(item.hourlyRate * durationHours)}
-                </p>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-
-      <section className="rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-5">
-        <h3 className="text-sm font-semibold text-foreground">Rincian biaya</h3>
-        <dl className="mt-3 space-y-1.5 text-sm">
-          {items.map((item) => (
-            <div
-              key={item.bikeId}
-              className="flex items-center justify-between gap-2 text-muted-foreground"
-            >
-              <dt className="truncate">
-                {item.bikeName} / {formatRupiah(item.hourlyRate)} x {durationHours}j
-              </dt>
-              <dd className="shrink-0 font-medium text-foreground">
-                {formatRupiah(item.hourlyRate * durationHours)}
-              </dd>
-            </div>
-          ))}
-          <div className="mt-2 flex items-center justify-between gap-2 border-t border-border/70 pt-2.5">
-            <dt className="font-semibold text-foreground">Total pembayaran</dt>
-            <dd className="font-display text-xl font-bold text-primary">
-              {formatRupiah(totalAmount)}
-            </dd>
-          </div>
-        </dl>
-      </section>
-
-      <section className="rounded-2xl border border-border bg-card p-4 shadow-xs sm:p-5">
-        <h3 className="text-sm font-semibold text-foreground">
-          Metode pembayaran
-        </h3>
-        {paymentMethods.length > 0 ? (
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            {paymentMethods.map((method) => {
-              const isSelected = method.id === selectedMethodId;
+        <div className="px-5 py-4">
+          <p className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+            {items.length} unit sepeda
+          </p>
+          <ul className="mt-2 divide-y divide-border/60">
+            {items.map((item) => {
+              const isConflicting = conflictSet.has(item.bikeId);
               return (
-                <button
-                  key={method.id}
-                  type="button"
-                  onClick={() => setSelectedMethodId(method.id)}
-                  className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-semibold transition-colors ${
-                    isSelected
-                      ? "border-primary bg-accent/50 text-foreground"
-                      : "border-border bg-background text-muted-foreground hover:border-primary/40"
+                <li
+                  key={item.bikeId}
+                  className={`flex items-center justify-between gap-3 py-3 first:pt-2 last:pb-1 ${
+                    isConflicting ? "text-destructive" : ""
                   }`}
                 >
-                  {method.type === "qris" ? (
-                    <QrCode className="h-4 w-4 text-primary" />
-                  ) : (
-                    <Building2 className="h-4 w-4 text-primary" />
-                  )}
-                  <span className="truncate">{method.name}</span>
-                </button>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-foreground">
+                      {item.bikeName}
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {item.categoryName} &middot; {formatRupiah(item.hourlyRate)} &times; {durationHours} jam
+                      {isConflicting ? (
+                        <span className="ml-1.5 font-semibold text-destructive">
+                          &middot; Bentrok
+                        </span>
+                      ) : null}
+                    </p>
+                  </div>
+                  <p className="shrink-0 text-sm font-semibold text-foreground">
+                    {formatRupiah(item.hourlyRate * durationHours)}
+                  </p>
+                </li>
               );
             })}
+          </ul>
+        </div>
+
+        <div className="flex items-center justify-between gap-3 border-t border-border/70 bg-secondary/25 px-5 py-3.5">
+          <span className="text-sm font-medium text-muted-foreground">
+            Total pembayaran
+          </span>
+          <span className="font-display text-xl font-bold text-primary">
+            {formatRupiah(totalAmount)}
+          </span>
+        </div>
+      </section>
+
+      {/* Metode pembayaran tanpa card pembungkus */}
+      <section className="space-y-3">
+        <div className="flex items-baseline justify-between gap-2">
+          <h3 className="text-sm font-semibold text-foreground">
+            Metode pembayaran
+          </h3>
+          <span className="text-[11px] text-muted-foreground">
+            Verifikasi manual admin
+          </span>
+        </div>
+
+        {paymentMethods.length > 0 ? (
+          <div className="space-y-2.5">
+            {qrisMethods.length > 0 && bankMethods.length > 0 ? (
+              <div
+                role="tablist"
+                aria-label="Jenis metode pembayaran"
+                className="grid grid-cols-2 gap-1 rounded-xl border border-border/80 bg-secondary/50 p-1"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activePaymentType === "qris"}
+                  onClick={() => {
+                    if (qrisMethods[0]) setSelectedMethodId(qrisMethods[0].id);
+                  }}
+                  className={`flex h-10 items-center justify-center gap-2 rounded-lg text-xs font-semibold transition-all ${
+                    activePaymentType === "qris"
+                      ? "bg-card text-primary shadow-xs ring-1 ring-border/70"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <QrCode className="h-4 w-4 shrink-0" />
+                  <span>QRIS</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activePaymentType === "bank_transfer"}
+                  onClick={() => {
+                    if (bankMethods[0]) setSelectedMethodId(bankMethods[0].id);
+                  }}
+                  className={`flex h-10 items-center justify-center gap-2 rounded-lg text-xs font-semibold transition-all ${
+                    activePaymentType === "bank_transfer"
+                      ? "bg-card text-primary shadow-xs ring-1 ring-border/70"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <Building2 className="h-4 w-4 shrink-0" />
+                  <span>Transfer Bank</span>
+                </button>
+              </div>
+            ) : null}
+
+            {/* Pilihan spesifik jika ada lebih dari 1 opsi di tipe aktif (misal beberapa bank) */}
+            {(activePaymentType === "qris" ? qrisMethods : bankMethods).length > 1 ? (
+              <div className="flex flex-wrap gap-2">
+                {(activePaymentType === "qris" ? qrisMethods : bankMethods).map(
+                  (method) => {
+                    const isSelected = method.id === selectedMethodId;
+                    return (
+                      <button
+                        key={method.id}
+                        type="button"
+                        onClick={() => setSelectedMethodId(method.id)}
+                        className={`rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
+                          isSelected
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                        }`}
+                      >
+                        {method.name}
+                      </button>
+                    );
+                  }
+                )}
+              </div>
+            ) : selectedMethod ? (
+              <p className="text-xs text-muted-foreground">
+                Saluran aktif:{" "}
+                <span className="font-medium text-foreground">
+                  {selectedMethod.name}
+                </span>
+              </p>
+            ) : null}
           </div>
         ) : (
-          <p className="mt-3 rounded-xl border border-dashed border-border bg-background p-3 text-xs text-muted-foreground">
+          <p className="rounded-xl border border-dashed border-border p-3 text-xs text-muted-foreground">
             Belum ada metode pembayaran aktif.
           </p>
         )}
-        <p className="mt-2.5 text-[11px] text-muted-foreground">
-          {customer.fullName || customer.email} / Pembayaran diverifikasi manual
-          oleh admin.
+
+        <p className="text-xs text-muted-foreground">
+          Pemesan: <span className="font-medium text-foreground">{customer.fullName || customer.email}</span>
         </p>
       </section>
 
-      <div className="flex items-start gap-2.5 rounded-2xl bg-accent/60 p-4 text-xs leading-relaxed text-accent-foreground">
-        <Clock className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-        <p>
-          Unit ditahan saat menuju pembayaran. Selesaikan dalam{" "}
-          <strong>{rules.hold_minutes} menit</strong>.
+      {/* Persetujuan & info hold menyatu tanpa card tambahan */}
+      <div className="space-y-3 border-t border-border/70 pt-4">
+        <p className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Clock className="h-3.5 w-3.5 shrink-0 text-primary" />
+          <span>
+            Unit dikunci sementara selama <strong className="text-foreground">{rules.hold_minutes} menit</strong> untuk pembayaran.
+          </span>
         </p>
-      </div>
 
-      <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-foreground">
-        <input
-          type="checkbox"
-          checked={agreedToPolicy}
-          onChange={(event) => setAgreedToPolicy(event.target.checked)}
-          className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
-        />
-        <span>
-          Saya menyetujui ketentuan sewa dan memahami unit dikunci sementara
-          selama <strong>{rules.hold_minutes} menit</strong> untuk pembayaran.
-        </span>
-      </label>
+        <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-foreground">
+          <input
+            type="checkbox"
+            checked={agreedToPolicy}
+            onChange={(event) => setAgreedToPolicy(event.target.checked)}
+            className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+          />
+          <span>
+            Saya menyetujui ketentuan sewa dan memahami batas waktu pembayaran.
+          </span>
+        </label>
+      </div>
 
       <button
         type="submit"

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Bike, ReceiptText } from "lucide-react";
+import { useBookingSheet } from "@/components/bookings/booking-detail-sheet";
 import { HoldCountdown } from "@/components/bookings/hold-countdown";
 import { RentalCountdown } from "@/components/bookings/rental-countdown";
 import {
@@ -35,7 +36,22 @@ function isActive(booking: BookingWithDetails): boolean {
 
 export function BookingListClient({ bookings }: BookingListClientProps) {
   const router = useRouter();
+  const { openBookingSheet } = useBookingSheet();
   const [activeTab, setActiveTab] = useState<FilterTab>("active");
+
+  function handleBookingClick(
+    e: React.MouseEvent<HTMLAnchorElement>,
+    booking: BookingWithDetails
+  ) {
+    // Mobile only: open bottom sheet instead of navigating.
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia("(max-width: 767px)").matches
+    ) {
+      e.preventDefault();
+      openBookingSheet(booking.id, booking.booking_code);
+    }
+  }
 
   const { activeCount, historyCount } = useMemo(() => {
     let active = 0;
@@ -132,6 +148,7 @@ export function BookingListClient({ bookings }: BookingListClientProps) {
               <Link
                 key={booking.id}
                 href={`/bookings/${booking.id}`}
+                onClick={(e) => handleBookingClick(e, booking)}
                 className="group block rounded-2xl border border-border bg-card p-4 shadow-xs transition-all hover:border-primary/40"
               >
                 <div className="flex items-start justify-between gap-3">

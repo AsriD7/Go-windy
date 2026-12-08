@@ -26,11 +26,11 @@ export default async function CheckoutPage() {
       <MobilePageHeader title="Checkout" backHref="/keranjang" />
       <SiteHeader />
 
-      <main className="mx-auto max-w-5xl space-y-6 px-4 pb-20 pt-6 sm:px-6 sm:pt-10">
-        <div>
+      <main className="mx-auto max-w-3xl space-y-6 px-4 pb-20 pt-4 sm:px-6 md:pt-10">
+        <div className="hidden md:block">
           <Link
             href="/keranjang"
-            className="hidden items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground sm:inline-flex"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4" />
             Kembali ke Keranjang

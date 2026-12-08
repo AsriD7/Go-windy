@@ -15,7 +15,9 @@ import {
   Clock,
   Copy,
   CreditCard,
+  Download,
   ExternalLink,
+  Eye,
   FileText,
   Loader2,
   QrCode,
@@ -26,6 +28,7 @@ import {
 import { toast } from "sonner";
 import { HoldCountdown } from "@/components/bookings/hold-countdown";
 import { RentalCountdown } from "@/components/bookings/rental-countdown";
+import { ImagePreviewModal } from "@/components/ui/image-preview-modal";
 import {
   BOOKING_STATUS_META,
   PAYMENT_STATUS_META,
@@ -37,6 +40,7 @@ import {
 } from "@/lib/booking-status";
 import type { BookingWithDetails } from "@/lib/bookings";
 import { formatRupiah } from "@/lib/format";
+import { compressImageToWebp } from "@/lib/image-compress";
 import { cn } from "@/lib/utils";
 
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
@@ -53,6 +57,8 @@ interface BookingDetailClientProps {
   cancelWindowMinutes: number;
   rentalPolicy: string;
   refundPolicy: string;
+  embedded?: boolean;
+  onMutated?: () => void;
 }
 
 function isPdfPath(pathOrUrl: string | null | undefined): boolean {
@@ -84,6 +90,8 @@ export function BookingDetailClient({
   cancelWindowMinutes,
   rentalPolicy,
   refundPolicy,
+  embedded = false,
+  onMutated,
 }: BookingDetailClientProps) {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -115,6 +123,11 @@ export function BookingDetailClient({
   const [cancelReason, setCancelReason] = useState("");
   const [isCancelling, setIsCancelling] = useState(false);
   const [showPolicies, setShowPolicies] = useState(false);
+  const [previewImage, setPreviewImage] = useState<{
+    src: string;
+    alt: string;
+    title?: string;
+  } | null>(null);
 
   const displayProofUrl =
     uploadedProofUrl ?? booking.payment?.proof_signed_url ?? null;
@@ -204,6 +217,27 @@ export function BookingDetailClient({
     }
   }
 
+  async function handleDownloadQris(url: string, label: string) {
+    const safeName = `${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${booking.booking_code}.webp`;
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error("Fetch failed");
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = safeName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(objectUrl);
+      toast.success("Gambar QRIS berhasil diunduh.");
+    } catch {
+      window.open(url, "_blank", "noopener,noreferrer");
+      toast.info("QRIS dibuka di tab baru untuk disimpan.");
+    }
+  }
+
   function clearPreviewUrl() {
     if (previewUrlRef.current) {
       URL.revokeObjectURL(previewUrlRef.current);
@@ -212,7 +246,7 @@ export function BookingDetailClient({
     setLocalPreviewUrl(null);
   }
 
-  function handleFileChange(file: File | null) {
+  async function handleFileChange(file: File | null) {
     clearPreviewUrl();
     if (!file) {
       setSelectedFile(null);
@@ -220,15 +254,25 @@ export function BookingDetailClient({
     }
     if (!ACCEPTED_TYPES.includes(file.type.toLowerCase())) {
       toast.error("Format berkas harus JPG, PNG, WebP, atau PDF.");
+      if (fileInputRef.current) fileInputRef.current.value = "";
       return;
     }
-    if (file.size > MAX_FILE_SIZE_BYTES) {
+
+    const processedFile = file.type.startsWith("image/")
+      ? await compressImageToWebp(file, {
+          maxDimension: 1400,
+          quality: 0.82,
+        })
+      : file;
+
+    if (processedFile.size > MAX_FILE_SIZE_BYTES) {
       toast.error("Ukuran berkas maksimal 5 MB.");
+      if (fileInputRef.current) fileInputRef.current.value = "";
       return;
     }
-    setSelectedFile(file);
-    if (file.type.startsWith("image/")) {
-      const objectUrl = URL.createObjectURL(file);
+    setSelectedFile(processedFile);
+    if (processedFile.type.startsWith("image/")) {
+      const objectUrl = URL.createObjectURL(processedFile);
       previewUrlRef.current = objectUrl;
       setLocalPreviewUrl(objectUrl);
     }
@@ -269,6 +313,7 @@ export function BookingDetailClient({
         if (response.status === 409) {
           setHoldExpiredLocally(true);
           router.refresh();
+          onMutated?.();
         }
         return;
       }
@@ -288,6 +333,7 @@ export function BookingDetailClient({
         fileInputRef.current.value = "";
       }
       router.refresh();
+      onMutated?.();
     } catch {
       toast.error("Terjadi kesalahan jaringan saat mengunggah bukti bayar.");
     } finally {
@@ -319,6 +365,7 @@ export function BookingDetailClient({
       toast.success("Pesanan berhasil dibatalkan.");
       setShowCancelPanel(false);
       router.refresh();
+      onMutated?.();
     } catch {
       toast.error("Terjadi kesalahan jaringan saat membatalkan pesanan.");
     } finally {
@@ -330,47 +377,85 @@ export function BookingDetailClient({
     <div className="space-y-5">
       {/* Header ringkas & status utama */}
       <section className="space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
+        {embedded ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-mono text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-                {booking.booking_code}
-              </h1>
-              <button
-                type="button"
-                onClick={() =>
-                  copyValue("booking_code", booking.booking_code, "Kode pesanan")
-                }
-                aria-label="Salin kode pesanan"
-                className="inline-flex h-8 items-center gap-1 rounded-lg border border-border/80 bg-card px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-              >
-                {copiedField === "booking_code" ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-emerald-600" />
-                    Disalin
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5" />
-                    Salin
-                  </>
+              <span
+                className={cn(
+                  "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold",
+                  primaryBadge.className
                 )}
-              </button>
+              >
+                {primaryBadge.label}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {formatBookingDateTime(booking.created_at)}
+              </span>
             </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Dibuat {formatBookingDateTime(booking.created_at)}
-            </p>
+            <button
+              type="button"
+              onClick={() =>
+                copyValue("booking_code", booking.booking_code, "Kode pesanan")
+              }
+              aria-label="Salin kode pesanan"
+              className="inline-flex h-7 items-center gap-1 rounded-lg border border-border/80 bg-card px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+            >
+              {copiedField === "booking_code" ? (
+                <>
+                  <Check className="h-3 w-3 text-emerald-600" />
+                  Disalin
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3 w-3" />
+                  Salin kode
+                </>
+              )}
+            </button>
           </div>
+        ) : (
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="font-mono text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+                  {booking.booking_code}
+                </h1>
+                <button
+                  type="button"
+                  onClick={() =>
+                    copyValue("booking_code", booking.booking_code, "Kode pesanan")
+                  }
+                  aria-label="Salin kode pesanan"
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-border/80 bg-card px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                >
+                  {copiedField === "booking_code" ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                      Disalin
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      Salin
+                    </>
+                  )}
+                </button>
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Dibuat {formatBookingDateTime(booking.created_at)}
+              </p>
+            </div>
 
-          <span
-            className={cn(
-              "inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold",
-              primaryBadge.className
-            )}
-          >
-            {primaryBadge.label}
-          </span>
-        </div>
+            <span
+              className={cn(
+                "inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold",
+                primaryBadge.className
+              )}
+            >
+              {primaryBadge.label}
+            </span>
+          </div>
+        )}
 
         {/* Hanya tampilkan 1 banner status kontekstual sesuai fase pesanan */}
         {isPendingPayment && booking.hold_expires_at && (
@@ -379,6 +464,7 @@ export function BookingDetailClient({
             onExpired={() => {
               setHoldExpiredLocally(true);
               router.refresh();
+              onMutated?.();
             }}
           />
         )}
@@ -485,10 +571,10 @@ export function BookingDetailClient({
 
           {/* Instruksi transfer / QRIS hanya tampil saat belum bayar */}
           {isPendingPayment && paymentMethod && (
-            <div className="mt-4 space-y-3 rounded-xl bg-secondary/40 p-4">
+            <div className="mt-4 space-y-4 border-t border-border/70 pt-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                     Metode
                   </p>
                   <p className="text-sm font-semibold text-foreground">
@@ -504,7 +590,7 @@ export function BookingDetailClient({
                       "Nominal pembayaran"
                     )
                   }
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-xs font-medium text-foreground hover:bg-secondary"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-semibold text-foreground transition-colors hover:bg-secondary"
                 >
                   {copiedField === "amount" ? (
                     <>
@@ -521,13 +607,16 @@ export function BookingDetailClient({
               </div>
 
               {paymentMethod.type === "bank_transfer" && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 bg-background px-3.5 py-3">
-                  <div>
-                    <p className="font-mono text-base font-semibold tracking-wide text-foreground">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/80 bg-secondary/30 px-4 py-3.5">
+                  <div className="min-w-0">
+                    <p className="text-[11px] text-muted-foreground">
+                      Nomor rekening
+                    </p>
+                    <p className="mt-0.5 font-mono text-base font-bold tracking-wide text-foreground">
                       {paymentMethod.account_number ?? "-"}
                     </p>
                     {paymentMethod.account_holder && (
-                      <p className="text-xs text-muted-foreground">
+                      <p className="mt-0.5 text-xs text-muted-foreground">
                         a.n. {paymentMethod.account_holder}
                       </p>
                     )}
@@ -542,7 +631,7 @@ export function BookingDetailClient({
                           "Nomor rekening"
                         )
                       }
-                      className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary/10 px-2.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/15"
+                      className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-primary/10 px-3 text-xs font-semibold text-primary transition-colors hover:bg-primary/15"
                     >
                       {copiedField === "account_number" ? (
                         <>
@@ -561,25 +650,69 @@ export function BookingDetailClient({
               )}
 
               {paymentMethod.type === "qris" && (
-                <div className="flex flex-col items-center rounded-xl border border-border/70 bg-background p-4 text-center">
+                <div className="flex flex-col items-center rounded-xl border border-border/80 bg-secondary/20 p-4 text-center">
                   {paymentMethod.qris_image_url ? (
-                    <img
-                      src={paymentMethod.qris_image_url}
-                      alt={`QRIS ${paymentMethod.name}`}
-                      className="max-h-56 w-auto rounded-lg border border-border object-contain"
-                    />
+                    <>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPreviewImage({
+                            src: paymentMethod.qris_image_url!,
+                            alt: `QRIS ${paymentMethod.name}`,
+                            title: `QRIS ${paymentMethod.name}`,
+                          })
+                        }
+                        className="group relative cursor-zoom-in rounded-xl bg-white p-2 shadow-xs ring-1 ring-border/70 focus:outline-none"
+                        aria-label={`Perbesar QRIS ${paymentMethod.name}`}
+                      >
+                        <img
+                          src={paymentMethod.qris_image_url}
+                          alt={`QRIS ${paymentMethod.name}`}
+                          className="max-h-56 w-auto rounded-lg object-contain transition-opacity group-hover:opacity-90"
+                        />
+                      </button>
+                      {paymentMethod.account_holder && (
+                        <p className="mt-2.5 text-xs font-semibold text-foreground">
+                          {paymentMethod.account_holder}
+                        </p>
+                      )}
+                      <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleDownloadQris(
+                              paymentMethod.qris_image_url!,
+                              paymentMethod.name
+                            )
+                          }
+                          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                          Unduh QRIS
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPreviewImage({
+                              src: paymentMethod.qris_image_url!,
+                              alt: `QRIS ${paymentMethod.name}`,
+                              title: `QRIS ${paymentMethod.name}`,
+                            })
+                          }
+                          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:bg-secondary"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          Perbesar
+                        </button>
+                      </div>
+                    </>
                   ) : (
-                    <div className="flex h-40 w-40 flex-col items-center justify-center rounded-xl border border-dashed border-border bg-secondary/40 p-3 text-muted-foreground">
+                    <div className="flex h-40 w-40 flex-col items-center justify-center rounded-xl border border-dashed border-border bg-background p-3 text-muted-foreground">
                       <QrCode className="h-10 w-10 text-primary/70" />
                       <p className="mt-2 text-xs">
                         QRIS belum diunggah admin.
                       </p>
                     </div>
-                  )}
-                  {paymentMethod.account_holder && (
-                    <p className="mt-2 text-xs font-medium text-foreground">
-                      {paymentMethod.account_holder}
-                    </p>
                   )}
                 </div>
               )}
@@ -607,11 +740,24 @@ export function BookingDetailClient({
                     <FileText className="h-5 w-5" />
                   </div>
                 ) : (
-                  <img
-                    src={displayProofUrl}
-                    alt="Bukti pembayaran"
-                    className="h-11 w-11 shrink-0 rounded-lg border border-border object-cover"
-                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPreviewImage({
+                        src: displayProofUrl,
+                        alt: "Bukti pembayaran",
+                        title: "Bukti Pembayaran",
+                      })
+                    }
+                    className="group relative h-11 w-11 shrink-0 cursor-zoom-in overflow-hidden rounded-lg border border-border focus:outline-none"
+                    aria-label="Pratinjau bukti pembayaran"
+                  >
+                    <img
+                      src={displayProofUrl}
+                      alt="Bukti pembayaran"
+                      className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                    />
+                  </button>
                 )}
                 <div className="min-w-0">
                   <p className="truncate text-xs font-semibold text-foreground">
@@ -626,15 +772,32 @@ export function BookingDetailClient({
               </div>
 
               <div className="flex shrink-0 items-center gap-2">
-                <a
-                  href={displayProofUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-background px-2.5 text-xs font-medium text-foreground hover:bg-secondary"
-                >
-                  Lihat
-                  <ExternalLink className="h-3 w-3" />
-                </a>
+                {isPdfPath(displayProofPath) ? (
+                  <a
+                    href={displayProofUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-background px-2.5 text-xs font-medium text-foreground hover:bg-secondary"
+                  >
+                    Lihat
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPreviewImage({
+                        src: displayProofUrl,
+                        alt: "Bukti pembayaran",
+                        title: "Bukti Pembayaran",
+                      })
+                    }
+                    className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-background px-2.5 text-xs font-medium text-foreground hover:bg-secondary"
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                    Lihat
+                  </button>
+                )}
                 {isPendingVerification && (
                   <button
                     type="button"
@@ -687,11 +850,24 @@ export function BookingDetailClient({
                   <div className="mt-2 flex items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3">
                     <div className="flex min-w-0 items-center gap-3">
                       {localPreviewUrl ? (
-                        <img
-                          src={localPreviewUrl}
-                          alt="Pratinjau bukti bayar"
-                          className="h-12 w-12 shrink-0 rounded-lg border border-border object-cover"
-                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPreviewImage({
+                              src: localPreviewUrl,
+                              alt: "Pratinjau bukti bayar",
+                              title: selectedFile.name,
+                            })
+                          }
+                          className="group relative h-12 w-12 shrink-0 cursor-zoom-in overflow-hidden rounded-lg border border-border focus:outline-none"
+                          aria-label="Perbesar pratinjau bukti bayar"
+                        >
+                          <img
+                            src={localPreviewUrl}
+                            alt="Pratinjau bukti bayar"
+                            className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                          />
+                        </button>
                       ) : (
                         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-primary">
                           <FileText className="h-5 w-5" />
@@ -857,15 +1033,32 @@ export function BookingDetailClient({
             </span>
 
             {!showPaymentActionCard && displayProofUrl && (
-              <a
-                href={displayProofUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
-              >
-                Lihat bukti bayar
-                <ExternalLink className="h-3 w-3" />
-              </a>
+              isPdfPath(displayProofPath) ? (
+                <a
+                  href={displayProofUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                >
+                  Lihat bukti bayar
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPreviewImage({
+                      src: displayProofUrl,
+                      alt: "Bukti pembayaran",
+                      title: "Bukti Pembayaran",
+                    })
+                  }
+                  className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  Lihat bukti bayar
+                </button>
+              )
             )}
           </div>
         </div>
@@ -976,6 +1169,13 @@ export function BookingDetailClient({
           </div>
         )}
       </div>
+
+      <ImagePreviewModal
+        src={previewImage?.src ?? null}
+        alt={previewImage?.alt ?? "Pratinjau gambar"}
+        title={previewImage?.title}
+        onClose={() => setPreviewImage(null)}
+      />
     </div>
   );
 }

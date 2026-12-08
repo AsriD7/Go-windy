@@ -2,7 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
+import { ALLOWED_RENTAL_TRANSITIONS } from "@/lib/booking-status";
 import { createClient } from "@/lib/supabase/server";
+import type { RentalStatus } from "@/types/database";
 
 export interface AdminActionResult {
   ok: boolean;
@@ -82,36 +84,93 @@ export async function rejectPaymentAction(formData: FormData): Promise<void> {
   revalidateAdmin();
 }
 
+const VALID_RENTAL_STATUSES: RentalStatus[] = [
+  "not_picked_up",
+  "rented",
+  "awaiting_return",
+  "completed",
+  "overdue",
+];
+
 // --- Status penyewaan -------------------------------------------------------
 export async function updateRentalStatusAction(
   formData: FormData
-): Promise<void> {
+): Promise<AdminActionResult> {
   await requireAdmin();
-  const bookingId = String(formData.get("bookingId") ?? "");
-  const nextStatus = String(formData.get("rentalStatus") ?? "") as
-    | "not_picked_up"
-    | "rented"
-    | "awaiting_return"
-    | "completed"
-    | "overdue";
-  if (!bookingId || !nextStatus) return;
+  const bookingId = String(formData.get("bookingId") ?? "").trim();
+  const nextStatus = String(formData.get("rentalStatus") ?? "").trim() as RentalStatus;
+
+  if (!bookingId || !VALID_RENTAL_STATUSES.includes(nextStatus)) {
+    return { ok: false, message: "Data status penyewaan tidak valid." };
+  }
 
   const supabase = await createClient();
+  const { data: booking, error: fetchError } = await supabase
+    .from("bookings")
+    .select("id, booking_status, rental_status, picked_up_at, returned_at")
+    .eq("id", bookingId)
+    .maybeSingle();
+
+  if (fetchError || !booking) {
+    return { ok: false, message: "Data booking tidak ditemukan." };
+  }
+
+  if (booking.booking_status !== "confirmed") {
+    return {
+      ok: false,
+      message: "Status penyewaan hanya dapat diubah untuk booking terkonfirmasi.",
+    };
+  }
+
+  const currentStatus = booking.rental_status as RentalStatus;
+  if (currentStatus === nextStatus) {
+    return { ok: true, message: "Status penyewaan sudah sesuai." };
+  }
+
+  const allowedNext = ALLOWED_RENTAL_TRANSITIONS[currentStatus] ?? [];
+  if (!allowedNext.includes(nextStatus)) {
+    return {
+      ok: false,
+      message: "Perubahan status penyewaan tersebut tidak diizinkan dari status saat ini.",
+    };
+  }
+
   const nowIso = new Date().toISOString();
   const patch: {
-    rental_status: "not_picked_up" | "rented" | "awaiting_return" | "completed" | "overdue";
+    rental_status: RentalStatus;
     updated_at: string;
-    picked_up_at?: string;
-    returned_at?: string;
+    picked_up_at?: string | null;
+    returned_at?: string | null;
   } = {
     rental_status: nextStatus,
     updated_at: nowIso,
   };
-  if (nextStatus === "rented") patch.picked_up_at = nowIso;
-  if (nextStatus === "completed") patch.returned_at = nowIso;
 
-  await supabase.from("bookings").update(patch).eq("id", bookingId);
+  if (nextStatus === "not_picked_up") {
+    patch.picked_up_at = null;
+    patch.returned_at = null;
+  } else if (nextStatus === "completed") {
+    if (!booking.picked_up_at) patch.picked_up_at = nowIso;
+    patch.returned_at = nowIso;
+  } else {
+    // rented, awaiting_return, overdue
+    if (!booking.picked_up_at) patch.picked_up_at = nowIso;
+    if (booking.returned_at) patch.returned_at = null;
+  }
+
+  const { error: updateError } = await supabase
+    .from("bookings")
+    .update(patch)
+    .eq("id", bookingId);
+
+  if (updateError) {
+    return { ok: false, message: "Gagal memperbarui status penyewaan." };
+  }
+
   revalidateAdmin();
+  revalidatePath("/bookings");
+  revalidatePath(`/bookings/${bookingId}`);
+  return { ok: true, message: "Status penyewaan berhasil diperbarui." };
 }
 
 // --- Inventaris: kategori ---------------------------------------------------

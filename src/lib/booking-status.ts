@@ -186,3 +186,95 @@ export function isActiveRentalStatus(status: RentalStatus): boolean {
     status === "overdue"
   );
 }
+
+export interface BookingLateInfo {
+  /** Sedang disewa dan sudah melewati end_time (atau berstatus overdue) */
+  isCurrentlyOverdue: boolean;
+  /** Sudah selesai, tetapi returned_at melewati end_time */
+  wasReturnedLate: boolean;
+  /** Total menit keterlambatan (0 jika tidak terlambat) */
+  lateMinutes: number;
+  /** Label durasi keterlambatan, mis. "45 mnt" atau "1 jam 20 mnt" */
+  lateLabel: string;
+}
+
+export function formatLateDuration(totalMinutes: number): string {
+  const mins = Math.max(0, Math.floor(totalMinutes));
+  if (mins < 1) return "< 1 mnt";
+  const hours = Math.floor(mins / 60);
+  const remMins = mins % 60;
+  if (hours === 0) return `${remMins} mnt`;
+  if (remMins === 0) return `${hours} jam`;
+  return `${hours} jam ${remMins} mnt`;
+}
+
+export function getBookingLateInfo(
+  booking: {
+    booking_status: BookingStatus;
+    rental_status: RentalStatus;
+    end_time: string;
+    returned_at?: string | null;
+  },
+  nowMs: number = Date.now()
+): BookingLateInfo {
+  const endMs = new Date(booking.end_time).getTime();
+  if (!Number.isFinite(endMs) || booking.booking_status !== "confirmed") {
+    return {
+      isCurrentlyOverdue: false,
+      wasReturnedLate: false,
+      lateMinutes: 0,
+      lateLabel: "",
+    };
+  }
+
+  if (booking.rental_status === "completed") {
+    const returnedMs = booking.returned_at
+      ? new Date(booking.returned_at).getTime()
+      : NaN;
+    if (Number.isFinite(returnedMs) && returnedMs > endMs) {
+      const lateMinutes = Math.max(1, Math.ceil((returnedMs - endMs) / 60_000));
+      return {
+        isCurrentlyOverdue: false,
+        wasReturnedLate: true,
+        lateMinutes,
+        lateLabel: formatLateDuration(lateMinutes),
+      };
+    }
+    return {
+      isCurrentlyOverdue: false,
+      wasReturnedLate: false,
+      lateMinutes: 0,
+      lateLabel: "",
+    };
+  }
+
+  const isActive = isActiveRentalStatus(booking.rental_status);
+  const pastDeadline = nowMs > endMs;
+  if (booking.rental_status === "overdue" || (isActive && pastDeadline)) {
+    const lateMinutes = pastDeadline
+      ? Math.max(1, Math.ceil((nowMs - endMs) / 60_000))
+      : 0;
+    return {
+      isCurrentlyOverdue: true,
+      wasReturnedLate: false,
+      lateMinutes,
+      lateLabel: lateMinutes > 0 ? formatLateDuration(lateMinutes) : "Lewat jadwal",
+    };
+  }
+
+  return {
+    isCurrentlyOverdue: false,
+    wasReturnedLate: false,
+    lateMinutes: 0,
+    lateLabel: "",
+  };
+}
+
+/** Transisi status penyewaan yang diizinkan untuk admin */
+export const ALLOWED_RENTAL_TRANSITIONS: Record<RentalStatus, RentalStatus[]> = {
+  not_picked_up: ["rented"],
+  rented: ["awaiting_return", "overdue", "completed", "not_picked_up"],
+  awaiting_return: ["rented", "overdue", "completed"],
+  overdue: ["completed", "awaiting_return"],
+  completed: ["rented", "overdue"],
+};

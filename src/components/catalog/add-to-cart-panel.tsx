@@ -14,8 +14,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
-import type { CartBikeItem } from "@/lib/cart-store";
-import { useCart } from "@/lib/cart-store";
+import { getScheduleKey, useCart, type CartBikeItem } from "@/lib/cart-store";
 import { formatRupiah } from "@/lib/format";
 import {
   formatLocalDateInput,
@@ -44,10 +43,10 @@ export function AddToCartPanel({
   embedded = false,
 }: AddToCartPanelProps) {
   const router = useRouter();
-  const { items, addBike, setSchedule } = useCart();
+  const { items, schedule: cartSchedule, addBike, setSchedule } = useCart();
 
-  const [schedule, setLocalSchedule] = useState<ScheduleSelection>(() =>
-    getDefaultSchedule(rules)
+  const [schedule, setLocalSchedule] = useState<ScheduleSelection>(
+    () => cartSchedule ?? getDefaultSchedule(rules)
   );
   const [isChecking, setIsChecking] = useState(false);
   const [isAvailable, setIsAvailable] = useState<boolean | null>(null);
@@ -129,9 +128,10 @@ export function AddToCartPanel({
       toast.error("Periksa ketersediaan terlebih dahulu.");
       return;
     }
+    const checkedScheduleKey = getScheduleKey(schedule);
     setSchedule(schedule);
-    if (!addBike(bike)) {
-      toast.info(`${bike.bikeName} sudah ada di keranjang.`, {
+    if (!addBike({ ...bike, checkedScheduleKey })) {
+      toast.info(`Jadwal ${bike.bikeName} di keranjang diperbarui.`, {
         action: { label: "Buka Keranjang", onClick: () => router.push("/keranjang") },
       });
       return;
