@@ -5,6 +5,8 @@ import {
   Bike,
   CalendarCheck2,
   LogOut,
+  MessageCircle,
+  Phone,
   Shield,
   User,
 } from "lucide-react";
@@ -13,6 +15,8 @@ import { ProfileForm } from "@/components/auth/profile-form";
 import { MobilePageHeader } from "@/components/layout/mobile-page-header";
 import { InstallAppCard } from "@/components/pwa/install-app-card";
 import { requireUser } from "@/lib/auth";
+import { getRentalRules } from "@/lib/catalog";
+import { buildAdminWhatsAppUrl } from "@/lib/whatsapp";
 
 export const metadata: Metadata = {
   title: "Profil Saya",
@@ -20,8 +24,16 @@ export const metadata: Metadata = {
 };
 
 export default async function ProfilePage() {
-  const { user, profile } = await requireUser("/profile");
+  const [{ user, profile }, rulesResult] = await Promise.all([
+    requireUser("/profile"),
+    getRentalRules(),
+  ]);
   const isAdmin = profile.role === "admin";
+  const adminWaUrl = buildAdminWhatsAppUrl(
+    rulesResult.rules.admin_whatsapp,
+    `Halo Admin Go.Windy, saya ${profile.full_name || user.email || "pelanggan"} ingin bertanya mengenai sewa sepeda.`
+  );
+  const adminPhone = rulesResult.rules.admin_phone;
 
   return (
     <div className="min-h-dvh bg-background text-foreground">
@@ -114,6 +126,42 @@ export default async function ProfilePage() {
             />
           </div>
         </section>
+
+        {(adminWaUrl || adminPhone) && (
+          <section className="flex flex-col gap-4 rounded-3xl border border-border bg-card p-6 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-base font-semibold text-foreground">
+                Bantuan &amp; Kontak Admin
+              </h2>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                Butuh bantuan jadwal, ketersediaan unit, atau kendala di jalan?
+                Hubungi petugas Go.Windy.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {adminWaUrl && (
+                <a
+                  href={adminWaUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-emerald-600/30 bg-emerald-500/10 px-4 text-sm font-semibold text-emerald-700 transition-colors hover:bg-emerald-500/15 sm:flex-initial dark:text-emerald-400"
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  WhatsApp Admin
+                </a>
+              )}
+              {adminPhone && (
+                <a
+                  href={`tel:${adminPhone.replace(/[^0-9+]/g, "")}`}
+                  className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 text-sm font-medium text-foreground transition-colors hover:bg-secondary sm:flex-initial"
+                >
+                  <Phone className="h-4 w-4" />
+                  Telepon
+                </a>
+              )}
+            </div>
+          </section>
+        )}
 
         <InstallAppCard />
 

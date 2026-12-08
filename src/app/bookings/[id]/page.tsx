@@ -57,6 +57,7 @@ export default async function BookingDetailPage({
           cancelWindowMinutes={rulesResult.rules.cancel_window_minutes}
           rentalPolicy={rulesResult.rules.rental_policy}
           refundPolicy={rulesResult.rules.refund_policy}
+          adminWhatsapp={rulesResult.rules.admin_whatsapp}
         />
       </main>
     </div>

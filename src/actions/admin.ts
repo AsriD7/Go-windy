@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { ALLOWED_RENTAL_TRANSITIONS } from "@/lib/booking-status";
+import { slugifyLocationName } from "@/lib/locations";
 import { createClient } from "@/lib/supabase/server";
 import type { RentalStatus } from "@/types/database";
 
@@ -259,11 +260,92 @@ export async function updateSettingsAction(formData: FormData): Promise<void> {
     close_time: String(formData.get("close_time") ?? "19:00"),
     rental_policy: String(formData.get("rental_policy") ?? "").trim(),
     refund_policy: String(formData.get("refund_policy") ?? "").trim(),
+    admin_whatsapp:
+      String(formData.get("admin_whatsapp") ?? "").trim() || null,
+    admin_phone: String(formData.get("admin_phone") ?? "").trim() || null,
     updated_at: new Date().toISOString(),
   };
 
   await supabase.from("settings").update(payload).eq("id", 1);
   revalidateAdmin();
+  revalidatePath("/", "layout");
+}
+
+// --- Lokasi & Hub -----------------------------------------------------------
+function parseOptionalCoord(raw: FormDataEntryValue | null): number | null {
+  const text = String(raw ?? "").trim();
+  if (!text) return null;
+  const parsed = Number(text);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+export async function saveLocationAction(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const supabase = await createClient();
+  const id = String(formData.get("id") ?? "").trim();
+  const name = String(formData.get("name") ?? "").trim();
+  const address = String(formData.get("address") ?? "").trim();
+  if (!name || !address) return;
+
+  const rawSlug = String(formData.get("slug") ?? "").trim();
+  const slug = slugifyLocationName(rawSlug || name);
+  if (!slug) return;
+
+  const payload = {
+    name,
+    slug,
+    area: String(formData.get("area") ?? "").trim() || null,
+    address,
+    landmark: String(formData.get("landmark") ?? "").trim() || null,
+    operating_hours:
+      String(formData.get("operating_hours") ?? "").trim() ||
+      "07:00 - 19:00 WITA",
+    maps_url: String(formData.get("maps_url") ?? "").trim() || null,
+    latitude: parseOptionalCoord(formData.get("latitude")),
+    longitude: parseOptionalCoord(formData.get("longitude")),
+    is_open: formData.get("is_open") === "on",
+    sort_order: Number(formData.get("sort_order") ?? 0),
+    updated_at: new Date().toISOString(),
+  };
+
+  if (id) {
+    await supabase.from("locations").update(payload).eq("id", id);
+  } else {
+    await supabase.from("locations").insert(payload);
+  }
+
+  revalidateAdmin();
+  revalidatePath("/", "layout");
+}
+
+export async function toggleLocationStatusAction(
+  formData: FormData
+): Promise<void> {
+  await requireAdmin();
+  const id = String(formData.get("id") ?? "").trim();
+  const nextOpen = String(formData.get("next_is_open") ?? "") === "true";
+  if (!id) return;
+
+  const supabase = await createClient();
+  await supabase
+    .from("locations")
+    .update({ is_open: nextOpen, updated_at: new Date().toISOString() })
+    .eq("id", id);
+
+  revalidateAdmin();
+  revalidatePath("/", "layout");
+}
+
+export async function deleteLocationAction(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const id = String(formData.get("id") ?? "").trim();
+  if (!id) return;
+
+  const supabase = await createClient();
+  await supabase.from("locations").delete().eq("id", id);
+
+  revalidateAdmin();
+  revalidatePath("/", "layout");
 }
 
 // --- Metode pembayaran ------------------------------------------------------

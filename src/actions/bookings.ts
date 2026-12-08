@@ -9,6 +9,7 @@ export interface BookingDetailPayload {
   cancelWindowMinutes: number;
   rentalPolicy: string;
   refundPolicy: string;
+  adminWhatsapp: string | null;
 }
 
 export async function getBookingDetailAction(
@@ -31,5 +32,6 @@ export async function getBookingDetailAction(
     cancelWindowMinutes: rulesResult.rules.cancel_window_minutes,
     rentalPolicy: rulesResult.rules.rental_policy,
     refundPolicy: rulesResult.rules.refund_policy,
+    adminWhatsapp: rulesResult.rules.admin_whatsapp,
   };
 }

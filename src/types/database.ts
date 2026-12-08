@@ -203,6 +203,8 @@ export interface Database {
           close_time: string;
           rental_policy: string;
           refund_policy: string;
+          admin_whatsapp: string | null;
+          admin_phone: string | null;
           updated_at: string;
         };
         Insert: {
@@ -216,6 +218,8 @@ export interface Database {
           close_time?: string;
           rental_policy?: string;
           refund_policy?: string;
+          admin_whatsapp?: string | null;
+          admin_phone?: string | null;
           updated_at?: string;
         };
         Update: {
@@ -229,6 +233,59 @@ export interface Database {
           close_time?: string;
           rental_policy?: string;
           refund_policy?: string;
+          admin_whatsapp?: string | null;
+          admin_phone?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      locations: {
+        Row: {
+          id: string;
+          name: string;
+          slug: string;
+          area: string | null;
+          address: string;
+          landmark: string | null;
+          operating_hours: string;
+          maps_url: string | null;
+          latitude: number | null;
+          longitude: number | null;
+          is_open: boolean;
+          sort_order: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          slug: string;
+          area?: string | null;
+          address: string;
+          landmark?: string | null;
+          operating_hours?: string;
+          maps_url?: string | null;
+          latitude?: number | null;
+          longitude?: number | null;
+          is_open?: boolean;
+          sort_order?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          name?: string;
+          slug?: string;
+          area?: string | null;
+          address?: string;
+          landmark?: string | null;
+          operating_hours?: string;
+          maps_url?: string | null;
+          latitude?: number | null;
+          longitude?: number | null;
+          is_open?: boolean;
+          sort_order?: number;
+          created_at?: string;
           updated_at?: string;
         };
         Relationships: [];
@@ -522,6 +579,7 @@ export type Category = Database["public"]["Tables"]["categories"]["Row"];
 export type Bike = Database["public"]["Tables"]["bikes"]["Row"];
 export type PaymentMethod = Database["public"]["Tables"]["payment_methods"]["Row"];
 export type Settings = Database["public"]["Tables"]["settings"]["Row"];
+export type Location = Database["public"]["Tables"]["locations"]["Row"];
 export type Booking = Database["public"]["Tables"]["bookings"]["Row"];
 export type BookingItem = Database["public"]["Tables"]["booking_items"]["Row"];
 export type Payment = Database["public"]["Tables"]["payments"]["Row"];

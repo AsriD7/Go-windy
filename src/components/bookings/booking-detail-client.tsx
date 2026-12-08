@@ -20,6 +20,7 @@ import {
   Eye,
   FileText,
   Loader2,
+  MessageCircle,
   QrCode,
   Upload,
   X,
@@ -42,6 +43,7 @@ import type { BookingWithDetails } from "@/lib/bookings";
 import { formatRupiah } from "@/lib/format";
 import { compressImageToWebp } from "@/lib/image-compress";
 import { cn } from "@/lib/utils";
+import { buildAdminWhatsAppUrl } from "@/lib/whatsapp";
 
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
 const ACCEPTED_TYPES = [
@@ -57,6 +59,7 @@ interface BookingDetailClientProps {
   cancelWindowMinutes: number;
   rentalPolicy: string;
   refundPolicy: string;
+  adminWhatsapp?: string | null;
   embedded?: boolean;
   onMutated?: () => void;
 }
@@ -90,6 +93,7 @@ export function BookingDetailClient({
   cancelWindowMinutes,
   rentalPolicy,
   refundPolicy,
+  adminWhatsapp = null,
   embedded = false,
   onMutated,
 }: BookingDetailClientProps) {
@@ -1066,6 +1070,25 @@ export function BookingDetailClient({
 
       {/* Aksi & Ketentuan Sekunder (ringkas, tidak memenuhi layar) */}
       <div className="space-y-3">
+        {(() => {
+          const waUrl = buildAdminWhatsAppUrl(
+            adminWhatsapp,
+            `Halo Admin Go.Windy, saya butuh bantuan terkait pesanan ${booking.booking_code}.`
+          );
+          if (!waUrl) return null;
+          return (
+            <a
+              href={waUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-emerald-600/30 bg-emerald-500/10 px-4 text-sm font-semibold text-emerald-700 transition-colors hover:bg-emerald-500/15 dark:text-emerald-400"
+            >
+              <MessageCircle className="h-4 w-4" />
+              Hubungi Admin via WhatsApp
+            </a>
+          );
+        })()}
+
         {isClosed && (
           <Link
             href="/katalog"
