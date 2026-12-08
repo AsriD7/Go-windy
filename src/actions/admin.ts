@@ -315,7 +315,8 @@ export async function saveLocationAction(formData: FormData): Promise<void> {
   }
 
   revalidateAdmin();
-  revalidatePath("/", "layout");
+  revalidatePath("/");
+  revalidatePath("/katalog");
 }
 
 export async function toggleLocationStatusAction(
@@ -333,7 +334,8 @@ export async function toggleLocationStatusAction(
     .eq("id", id);
 
   revalidateAdmin();
-  revalidatePath("/", "layout");
+  revalidatePath("/");
+  revalidatePath("/katalog");
 }
 
 export async function deleteLocationAction(formData: FormData): Promise<void> {
@@ -345,7 +347,8 @@ export async function deleteLocationAction(formData: FormData): Promise<void> {
   await supabase.from("locations").delete().eq("id", id);
 
   revalidateAdmin();
-  revalidatePath("/", "layout");
+  revalidatePath("/");
+  revalidatePath("/katalog");
 }
 
 // --- Metode pembayaran ------------------------------------------------------
