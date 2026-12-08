@@ -3,8 +3,9 @@
 import { getOptionalAuth } from "@/lib/auth";
 import { getCustomerBookingById, type BookingWithDetails } from "@/lib/bookings";
 import { getRentalRules } from "@/lib/catalog";
+import { getBookingFeedback } from "@/lib/feedback";
 import { getPrimaryLocation } from "@/lib/locations";
-import type { Location } from "@/types/database";
+import type { CustomerFeedback, Location } from "@/types/database";
 
 export interface BookingDetailPayload {
   booking: BookingWithDetails;
@@ -13,6 +14,7 @@ export interface BookingDetailPayload {
   refundPolicy: string;
   adminWhatsapp: string | null;
   pickupLocation: Location | null;
+  feedback: CustomerFeedback | null;
 }
 
 export async function getBookingDetailAction(
@@ -23,9 +25,10 @@ export async function getBookingDetailAction(
   const auth = await getOptionalAuth();
   if (!auth) return null;
 
-  const [booking, rulesResult] = await Promise.all([
+  const [booking, rulesResult, feedback] = await Promise.all([
     getCustomerBookingById(bookingId, auth.user.id),
     getRentalRules(),
+    getBookingFeedback(bookingId, auth.user.id),
   ]);
 
   if (!booking) return null;
@@ -40,5 +43,6 @@ export async function getBookingDetailAction(
     refundPolicy: rulesResult.rules.refund_policy,
     adminWhatsapp: rulesResult.rules.admin_whatsapp,
     pickupLocation,
+    feedback,
   };
 }

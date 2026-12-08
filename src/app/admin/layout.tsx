@@ -23,6 +23,7 @@ export default async function AdminLayout({
     { href: "/admin/inventory", label: "Inventaris", icon: "bike" },
     { href: "/admin/locations", label: "Lokasi", icon: "location" },
     { href: "/admin/customers", label: "Pelanggan", icon: "users" },
+    { href: "/admin/feedback", label: "Masukan", icon: "feedback" },
     { href: "/admin/reports", label: "Laporan", icon: "chart" },
     { href: "/admin/settings", label: "Pengaturan", icon: "settings" },
   ];

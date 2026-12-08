@@ -26,6 +26,13 @@ export type RentalStatus =
   | "completed"
   | "overdue";
 export type PaymentMethodType = "bank_transfer" | "qris";
+export type FeedbackCategory =
+  | "unit"
+  | "service"
+  | "app"
+  | "suggestion"
+  | "complaint";
+export type FeedbackStatus = "new" | "reviewed" | "resolved";
 
 export interface Database {
   public: {
@@ -487,6 +494,63 @@ export interface Database {
           }
         ];
       };
+      customer_feedbacks: {
+        Row: {
+          id: string;
+          user_id: string | null;
+          booking_id: string | null;
+          category: FeedbackCategory;
+          rating: number | null;
+          message: string;
+          status: FeedbackStatus;
+          admin_note: string | null;
+          resolved_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id?: string | null;
+          booking_id?: string | null;
+          category?: FeedbackCategory;
+          rating?: number | null;
+          message: string;
+          status?: FeedbackStatus;
+          admin_note?: string | null;
+          resolved_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string | null;
+          booking_id?: string | null;
+          category?: FeedbackCategory;
+          rating?: number | null;
+          message?: string;
+          status?: FeedbackStatus;
+          admin_note?: string | null;
+          resolved_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "customer_feedbacks_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "customer_feedbacks_booking_id_fkey";
+            columns: ["booking_id"];
+            isOneToOne: false;
+            referencedRelation: "bookings";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -583,3 +647,5 @@ export type Location = Database["public"]["Tables"]["locations"]["Row"];
 export type Booking = Database["public"]["Tables"]["bookings"]["Row"];
 export type BookingItem = Database["public"]["Tables"]["booking_items"]["Row"];
 export type Payment = Database["public"]["Tables"]["payments"]["Row"];
+export type CustomerFeedback =
+  Database["public"]["Tables"]["customer_feedbacks"]["Row"];

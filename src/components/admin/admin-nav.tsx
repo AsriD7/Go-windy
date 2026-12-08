@@ -8,6 +8,7 @@ import {
   CalendarCheck2,
   Home,
   MapPin,
+  MessageSquare,
   Settings,
   Users,
 } from "lucide-react";
@@ -19,6 +20,7 @@ type IconKey =
   | "bike"
   | "location"
   | "users"
+  | "feedback"
   | "chart"
   | "settings";
 
@@ -34,6 +36,7 @@ const ICONS: Record<IconKey, typeof Home> = {
   bike: Bike,
   location: MapPin,
   users: Users,
+  feedback: MessageSquare,
   chart: BarChart3,
   settings: Settings,
 };

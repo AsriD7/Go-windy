@@ -30,6 +30,7 @@ import {
 import { toast } from "sonner";
 import { HoldCountdown } from "@/components/bookings/hold-countdown";
 import { RentalCountdown } from "@/components/bookings/rental-countdown";
+import { CustomerFeedbackSection } from "@/components/feedback/customer-feedback-section";
 import { ImagePreviewModal } from "@/components/ui/image-preview-modal";
 import {
   BOOKING_STATUS_META,
@@ -46,7 +47,7 @@ import { compressImageToWebp } from "@/lib/image-compress";
 import { getLocationMapsHref } from "@/lib/location-helpers";
 import { cn } from "@/lib/utils";
 import { buildAdminWhatsAppUrl } from "@/lib/whatsapp";
-import type { Location } from "@/types/database";
+import type { CustomerFeedback, Location } from "@/types/database";
 
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
 const ACCEPTED_TYPES = [
@@ -64,6 +65,7 @@ interface BookingDetailClientProps {
   refundPolicy: string;
   adminWhatsapp?: string | null;
   pickupLocation?: Location | null;
+  feedback?: CustomerFeedback | null;
   embedded?: boolean;
   onMutated?: () => void;
 }
@@ -99,6 +101,7 @@ export function BookingDetailClient({
   refundPolicy,
   adminWhatsapp = null,
   pickupLocation = null,
+  feedback = null,
   embedded = false,
   onMutated,
 }: BookingDetailClientProps) {
@@ -195,18 +198,31 @@ export function BookingDetailClient({
         reason: "Sepeda sudah diambil atau penyewaan sedang berlangsung.",
       };
     }
-    const createdMs = new Date(booking.created_at).getTime();
-    const deadlineMs = createdMs + cancelWindowMinutes * 60 * 1000;
+    // Untuk pesanan terkonfirmasi (sudah dibayar & diverifikasi admin), jendela
+    // pembatalan dihitung dari waktu verifikasi pembayaran, bukan dari waktu
+    // pesanan dibuat. Ini sejalan dengan RPC cancel_customer_booking.
+    const windowStartIso =
+      booking.booking_status === "confirmed" && booking.payment?.verified_at
+        ? booking.payment.verified_at
+        : booking.created_at;
+    const windowStartMs = new Date(windowStartIso).getTime();
+    const deadlineMs = windowStartMs + cancelWindowMinutes * 60 * 1000;
     if (nowMs > 0 && nowMs > deadlineMs) {
+      const basis =
+        booking.booking_status === "confirmed" && booking.payment?.verified_at
+          ? "sejak pembayaran diverifikasi"
+          : "sejak pesanan dibuat";
       return {
         allowed: false,
-        reason: `Batas pembatalan mandiri (${cancelWindowMinutes} menit sejak pesanan dibuat) telah lewat.`,
+        reason: `Batas pembatalan mandiri (${cancelWindowMinutes} menit ${basis}) telah lewat.`,
       };
     }
 
     return { allowed: true, reason: null };
   }, [
     booking.created_at,
+    booking.booking_status,
+    booking.payment?.verified_at,
     booking.rental_status,
     cancelWindowMinutes,
     isClosed,
@@ -1154,6 +1170,28 @@ export function BookingDetailClient({
             Buat Pesanan Baru
           </Link>
         )}
+
+        {/* Keluhan & Ulasan Pesanan */}
+        <section className="rounded-2xl border border-border bg-card p-5">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Keluhan &amp; Ulasan Pesanan
+          </h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Ada kendala dengan sepeda atau layanan pada pesanan ini? Sampaikan langsung ke tim kami.
+          </p>
+          <div className="mt-3">
+            <CustomerFeedbackSection
+              initialFeedbacks={
+                feedback
+                  ? [{ ...feedback, booking_code: booking.booking_code }]
+                  : []
+              }
+              bookingId={booking.id}
+              bookingCode={booking.booking_code}
+              compact
+            />
+          </div>
+        </section>
 
         {/* Accordion Ketentuan Sewa */}
         <div className="rounded-2xl border border-border/80 bg-card/60">

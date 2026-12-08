@@ -6,9 +6,11 @@ import {
   CalendarCheck2,
   CircleDollarSign,
   Clock,
+  MessageSquare,
   Users,
 } from "lucide-react";
 import { getAdminBookings, getAdminDashboardStats } from "@/lib/admin";
+import { getUnreadFeedbackCount } from "@/lib/feedback";
 import { formatRupiah } from "@/lib/format";
 import {
   BOOKING_STATUS_META,
@@ -20,9 +22,10 @@ import { cn } from "@/lib/utils";
 export const metadata = { title: "Ringkasan Admin" };
 
 export default async function AdminDashboardPage() {
-  const [stats, recent] = await Promise.all([
+  const [stats, recent, unreadFeedbackCount] = await Promise.all([
     getAdminDashboardStats(),
     getAdminBookings(),
+    getUnreadFeedbackCount(),
   ]);
 
   const cards = [
@@ -172,6 +175,31 @@ export default async function AdminDashboardPage() {
               </li>
             ))}
           </ul>
+        </section>
+      ) : null}
+
+      {unreadFeedbackCount > 0 ? (
+        <section className="flex flex-col gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/[0.05] p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:p-5">
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300">
+              <MessageSquare className="h-4 w-4" />
+            </span>
+            <div>
+              <p className="text-sm font-semibold text-foreground">
+                {unreadFeedbackCount} Keluhan / Masukan Baru
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Ada masukan pelanggan yang belum ditinjau.
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/admin/feedback?status=new"
+            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-primary px-3.5 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+          >
+            Tinjau Masukan
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
         </section>
       ) : null}
 

@@ -180,6 +180,7 @@ export function BookingDetailSheetProvider({
                 refundPolicy={data.refundPolicy}
                 adminWhatsapp={data.adminWhatsapp}
                 pickupLocation={data.pickupLocation}
+                feedback={data.feedback}
                 embedded
                 onMutated={handleMutated}
               />

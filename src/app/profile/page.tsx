@@ -12,10 +12,12 @@ import {
 } from "lucide-react";
 import { logoutAction } from "@/actions/auth";
 import { ProfileForm } from "@/components/auth/profile-form";
+import { ProfileFeedbackCard } from "@/components/feedback/profile-feedback-card";
 import { MobilePageHeader } from "@/components/layout/mobile-page-header";
 import { InstallAppCard } from "@/components/pwa/install-app-card";
 import { requireUser } from "@/lib/auth";
 import { getRentalRules } from "@/lib/catalog";
+import { getCustomerFeedbacks } from "@/lib/feedback";
 import { buildAdminWhatsAppUrl } from "@/lib/whatsapp";
 
 export const metadata: Metadata = {
@@ -28,6 +30,7 @@ export default async function ProfilePage() {
     requireUser("/profile"),
     getRentalRules(),
   ]);
+  const feedbacks = await getCustomerFeedbacks(user.id);
   const isAdmin = profile.role === "admin";
   const adminWaUrl = buildAdminWhatsAppUrl(
     rulesResult.rules.admin_whatsapp,
@@ -162,6 +165,10 @@ export default async function ProfilePage() {
             </div>
           </section>
         )}
+
+        <div id="masukan">
+          <ProfileFeedbackCard feedbacks={feedbacks} />
+        </div>
 
         <InstallAppCard />
 
