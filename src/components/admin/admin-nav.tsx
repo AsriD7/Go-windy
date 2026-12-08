@@ -8,6 +8,7 @@ import {
   CalendarCheck2,
   Home,
   MapPin,
+  Megaphone,
   MessageSquare,
   Settings,
   Users,
@@ -21,6 +22,7 @@ type IconKey =
   | "location"
   | "users"
   | "feedback"
+  | "notifications"
   | "chart"
   | "settings";
 
@@ -37,6 +39,7 @@ const ICONS: Record<IconKey, typeof Home> = {
   location: MapPin,
   users: Users,
   feedback: MessageSquare,
+  notifications: Megaphone,
   chart: BarChart3,
   settings: Settings,
 };

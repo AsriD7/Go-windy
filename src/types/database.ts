@@ -33,6 +33,11 @@ export type FeedbackCategory =
   | "suggestion"
   | "complaint";
 export type FeedbackStatus = "new" | "reviewed" | "resolved";
+export type NotificationType =
+  | "payment_verified"
+  | "payment_rejected"
+  | "broadcast"
+  | "system";
 
 export interface Database {
   public: {
@@ -551,6 +556,54 @@ export interface Database {
           }
         ];
       };
+      notifications: {
+        Row: {
+          id: string;
+          user_id: string;
+          type: NotificationType;
+          title: string;
+          message: string;
+          booking_id: string | null;
+          is_read: boolean;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          type?: NotificationType;
+          title: string;
+          message: string;
+          booking_id?: string | null;
+          is_read?: boolean;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          type?: NotificationType;
+          title?: string;
+          message?: string;
+          booking_id?: string | null;
+          is_read?: boolean;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "notifications_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "notifications_booking_id_fkey";
+            columns: ["booking_id"];
+            isOneToOne: false;
+            referencedRelation: "bookings";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -649,3 +702,5 @@ export type BookingItem = Database["public"]["Tables"]["booking_items"]["Row"];
 export type Payment = Database["public"]["Tables"]["payments"]["Row"];
 export type CustomerFeedback =
   Database["public"]["Tables"]["customer_feedbacks"]["Row"];
+export type Notification =
+  Database["public"]["Tables"]["notifications"]["Row"];

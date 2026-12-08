@@ -1,7 +1,6 @@
 import Link from "next/link";
 import {
   ArrowRight,
-  Bell,
   Bike,
   CheckCircle2,
   Clock,
@@ -14,9 +13,11 @@ import {
 import { HomeBikeCard } from "@/components/catalog/home-bike-card";
 import { BikeDetailSheetProvider } from "@/components/catalog/bike-detail-sheet";
 import { SiteHeader } from "@/components/layout/site-header";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 import { getOptionalAuth } from "@/lib/auth";
 import { getCatalogData } from "@/lib/catalog";
 import { getLocations } from "@/lib/locations";
+import { getNotifications, getUnreadNotificationCount } from "@/lib/notifications";
 
 export default async function HomePage() {
   const [auth, catalog, locationsResult] = await Promise.all([
@@ -25,6 +26,12 @@ export default async function HomePage() {
     getLocations(),
   ]);
   const locations = locationsResult.locations;
+  const [notifications, unreadCount] = auth
+    ? await Promise.all([
+        getNotifications(auth.user.id),
+        getUnreadNotificationCount(auth.user.id),
+      ])
+    : [[], 0];
   const isAdmin = auth?.profile.role === "admin";
   const firstName = auth?.profile.full_name?.split(" ")[0] ?? "";
   const featuredBikes = catalog.bikes.slice(0, 8);
@@ -42,13 +49,20 @@ export default async function HomePage() {
             {auth ? `Selamat datang, ${firstName || "Sobat"}` : "Selamat datang"}
           </p>
         </div>
-        <button
-          type="button"
-          aria-label="Notifikasi"
-          className="flex h-10 w-10 items-center justify-center rounded-full text-foreground transition-colors hover:bg-secondary"
-        >
-          <Bell className="h-5 w-5" />
-        </button>
+        {auth ? (
+          <NotificationBell
+            notifications={notifications}
+            unreadCount={unreadCount}
+          />
+        ) : (
+          <Link
+            href="/login"
+            className="flex h-10 w-10 items-center justify-center rounded-full text-foreground transition-colors hover:bg-secondary"
+            aria-label="Masuk"
+          >
+            <ArrowRight className="h-5 w-5" />
+          </Link>
+        )}
       </header>
 
       <SiteHeader activePath="home" />
