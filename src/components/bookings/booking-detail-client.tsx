@@ -20,6 +20,7 @@ import {
   Eye,
   FileText,
   Loader2,
+  MapPin,
   MessageCircle,
   QrCode,
   Upload,
@@ -42,8 +43,10 @@ import {
 import type { BookingWithDetails } from "@/lib/bookings";
 import { formatRupiah } from "@/lib/format";
 import { compressImageToWebp } from "@/lib/image-compress";
+import { getLocationMapsHref } from "@/lib/location-helpers";
 import { cn } from "@/lib/utils";
 import { buildAdminWhatsAppUrl } from "@/lib/whatsapp";
+import type { Location } from "@/types/database";
 
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
 const ACCEPTED_TYPES = [
@@ -60,6 +63,7 @@ interface BookingDetailClientProps {
   rentalPolicy: string;
   refundPolicy: string;
   adminWhatsapp?: string | null;
+  pickupLocation?: Location | null;
   embedded?: boolean;
   onMutated?: () => void;
 }
@@ -94,6 +98,7 @@ export function BookingDetailClient({
   rentalPolicy,
   refundPolicy,
   adminWhatsapp = null,
+  pickupLocation = null,
   embedded = false,
   onMutated,
 }: BookingDetailClientProps) {
@@ -983,6 +988,57 @@ export function BookingDetailClient({
             </p>
           )}
         </div>
+
+        {/* Titik Hub Pengambilan & Pengembalian (muncul setelah terkonfirmasi) */}
+        {isConfirmed && pickupLocation && (() => {
+          const mapsHref = getLocationMapsHref(pickupLocation);
+          return (
+            <div className="p-5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Lokasi Ambil &amp; Kembali
+                </h2>
+                <span className="text-[11px] font-medium text-muted-foreground">
+                  {pickupLocation.operating_hours}
+                </span>
+              </div>
+
+              <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <MapPin className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-foreground">
+                      {pickupLocation.name}
+                    </p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                      {pickupLocation.area ? `${pickupLocation.area} â€” ` : ""}
+                      {pickupLocation.address}
+                    </p>
+                    {pickupLocation.landmark && (
+                      <p className="mt-1 text-[11px] text-muted-foreground">
+                        Patokan: {pickupLocation.landmark}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {mapsHref && (
+                  <a
+                    href={mapsHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 self-start rounded-lg border border-border bg-background px-3 text-xs font-semibold text-foreground transition-colors hover:bg-secondary"
+                  >
+                    Buka Maps
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Daftar Unit Sepeda */}
         <div className="p-5">

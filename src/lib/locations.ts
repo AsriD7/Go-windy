@@ -137,3 +137,37 @@ export function slugifyLocationName(value: string): string {
     .replace(/-+/g, "-")
     .replace(/^-|-$/g, "");
 }
+
+export async function getPrimaryLocation(): Promise<Location | null> {
+  if (!isSupabaseConfigured()) {
+    return (
+      PREVIEW_LOCATIONS.find((loc) => loc.is_open) ??
+      PREVIEW_LOCATIONS[0] ??
+      null
+    );
+  }
+
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("locations")
+    .select("*")
+    .eq("is_open", true)
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
+  if (data) return data;
+
+  const { data: fallback } = await supabase
+    .from("locations")
+    .select("*")
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
+  return fallback ?? null;
+}
+
+export { getLocationMapsHref } from "@/lib/location-helpers";

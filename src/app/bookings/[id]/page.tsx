@@ -8,6 +8,7 @@ import { SiteHeader } from "@/components/layout/site-header";
 import { requireUser } from "@/lib/auth";
 import { getCustomerBookingById } from "@/lib/bookings";
 import { getRentalRules } from "@/lib/catalog";
+import { getPrimaryLocation } from "@/lib/locations";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +37,9 @@ export default async function BookingDetailPage({
     notFound();
   }
 
+  const pickupLocation =
+    booking.booking_status === "confirmed" ? await getPrimaryLocation() : null;
+
   return (
     <div className="min-h-dvh bg-background text-foreground">
       <MobilePageHeader title="Detail Pesanan" backHref="/bookings" />
@@ -58,6 +62,7 @@ export default async function BookingDetailPage({
           rentalPolicy={rulesResult.rules.rental_policy}
           refundPolicy={rulesResult.rules.refund_policy}
           adminWhatsapp={rulesResult.rules.admin_whatsapp}
+          pickupLocation={pickupLocation}
         />
       </main>
     </div>

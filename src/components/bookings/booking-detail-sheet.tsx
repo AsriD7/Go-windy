@@ -179,6 +179,7 @@ export function BookingDetailSheetProvider({
                 rentalPolicy={data.rentalPolicy}
                 refundPolicy={data.refundPolicy}
                 adminWhatsapp={data.adminWhatsapp}
+                pickupLocation={data.pickupLocation}
                 embedded
                 onMutated={handleMutated}
               />

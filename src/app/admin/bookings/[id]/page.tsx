@@ -5,8 +5,10 @@ import {
   ArrowLeft,
   Check,
   Clock,
+  ExternalLink,
   Eye,
   FileText,
+  MapPin,
   Phone,
   X,
 } from "lucide-react";
@@ -28,6 +30,7 @@ import {
   isActiveRentalStatus,
 } from "@/lib/booking-status";
 import { formatRupiah } from "@/lib/format";
+import { getLocationMapsHref, getPrimaryLocation } from "@/lib/locations";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Detail Booking Admin" };
@@ -40,6 +43,9 @@ export default async function AdminBookingDetailPage({
   const { id } = await params;
   const booking = await getAdminBookingById(id);
   if (!booking) notFound();
+
+  const pickupLocation =
+    booking.booking_status === "confirmed" ? await getPrimaryLocation() : null;
 
   const bookingMeta = BOOKING_STATUS_META[booking.booking_status];
   const paymentMeta = PAYMENT_STATUS_META[booking.payment_status];
@@ -146,6 +152,31 @@ export default async function AdminBookingDetailPage({
             </dd>
           </div>
         </dl>
+
+        {pickupLocation ? (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3.5 text-xs">
+            <div className="flex min-w-0 items-center gap-2 text-muted-foreground">
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-primary" />
+              <span className="truncate">
+                <strong className="font-semibold text-foreground">
+                  {pickupLocation.name}
+                </strong>{" "}
+                &middot; {pickupLocation.address}
+              </span>
+            </div>
+            {getLocationMapsHref(pickupLocation) ? (
+              <a
+                href={getLocationMapsHref(pickupLocation)!}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex shrink-0 items-center gap-1 font-medium text-primary hover:underline"
+              >
+                Maps
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            ) : null}
+          </div>
+        ) : null}
 
         {isActiveRental ? (
           <div className="mt-4">
