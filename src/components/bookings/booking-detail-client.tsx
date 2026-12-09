@@ -1029,8 +1029,9 @@ export function BookingDetailClient({
                       {pickupLocation.name}
                     </p>
                     <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                      {pickupLocation.area ? `${pickupLocation.area} â€” ` : ""}
-                      {pickupLocation.address}
+                      {/*
+                      {pickupLocation.area ? `${pickupLocation.area} - ` : ""}â€”
+                      */}{pickupLocation.area ? `${pickupLocation.area} - ` : ""}{pickupLocation.address}
                     </p>
                     {pickupLocation.landmark && (
                       <p className="mt-1 text-[11px] text-muted-foreground">

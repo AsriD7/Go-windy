@@ -39,11 +39,10 @@ export function ActiveRentalBanner() {
   }, []);
 
   useEffect(() => {
-    if (shouldSkipBanner(pathname)) return;
-
     let active = true;
     const load = async () => {
       if (!active) return;
+      if (shouldSkipBanner(window.location.pathname)) return;
       await fetchActiveRental();
     };
 
@@ -64,7 +63,7 @@ export function ActiveRentalBanner() {
       window.clearInterval(intervalId);
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [fetchActiveRental, pathname]);
+  }, [fetchActiveRental]);
 
   if (!rental || shouldSkipBanner(pathname)) {
     return null;

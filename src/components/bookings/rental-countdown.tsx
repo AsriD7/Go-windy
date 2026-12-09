@@ -270,12 +270,10 @@ export function RentalCountdown({
       role={phase === "normal" ? "status" : "alert"}
       className={cn(
         "space-y-4 rounded-2xl border p-4 sm:p-5",
-        phase === "overdue" &&
-          "border-destructive/40 bg-destructive/10 text-destructive",
-        phase === "warning" &&
-          "border-amber-500/40 bg-amber-500/12 text-amber-950 dark:text-amber-100",
-        phase === "normal" &&
-          "border-emerald-600/25 bg-emerald-500/10 text-emerald-950 dark:text-emerald-100",
+        "text-foreground",
+        phase === "overdue" && "border-destructive/40 bg-destructive/10",
+        phase === "warning" && "border-amber-500/40 bg-amber-500/12",
+        phase === "normal" && "border-emerald-600/25 bg-emerald-500/10",
         className
       )}
     >
