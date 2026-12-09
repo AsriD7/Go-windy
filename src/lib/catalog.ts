@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { isSupabaseConfigured } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import type { Bike, Category, Settings } from "@/types/database";
@@ -276,9 +277,9 @@ function mapSettingsToRules(settings: Settings | null): RentalRulesSummary {
   };
 }
 
-export async function getCatalogData(
+export const getCatalogData = cache(async (
   params: CatalogQueryParams = {}
-): Promise<CatalogDataResult> {
+): Promise<CatalogDataResult> => {
   if (!isSupabaseConfigured()) {
     return {
       categories: PREVIEW_CATEGORIES,
@@ -301,7 +302,7 @@ export async function getCatalogData(
     bikes: buildCatalogItems(categories, bikes, params),
     isPreviewMode: false,
   };
-}
+});
 
 export async function getBikeDetailBySlug(
   slug: string
@@ -354,14 +355,14 @@ export async function getBikeDetailBySlug(
   };
 }
 
-export async function getRentalRules(): Promise<{
+export const getRentalRules = cache(async (): Promise<{
   rules: RentalRulesSummary;
   isPreviewMode: boolean;
-}> {
+}> => {
   if (!isSupabaseConfigured()) {
     return { rules: DEFAULT_RENTAL_RULES, isPreviewMode: true };
   }
   const supabase = await createClient();
   const { data } = await supabase.from("settings").select("*").eq("id", 1).maybeSingle();
   return { rules: mapSettingsToRules(data), isPreviewMode: false };
-}
+});
